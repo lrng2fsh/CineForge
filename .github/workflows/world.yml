@@ -11,3 +11,5 @@ jobs:
       - run: ./choreography_tests
       - run: c++ -std=c++20 -Wall -Wextra -Iengine tests/movie_ir_tests.cpp -o movie_ir_tests
       - run: ./movie_ir_tests
+      - run: c++ -std=c++20 -Wall -Wextra -Iengine tests/capabilities_tests.cpp -o capabilities_tests
+      - run: ./capabilities_tests
