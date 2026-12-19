@@ -7,6 +7,8 @@ from pathlib import Path
 import subprocess
 import urllib.request
 import wave
+import math
+import struct
 
 class Piper:
     def synthesize(self, text, voice, output):
@@ -24,6 +26,21 @@ class OpenAI:
             output.write_bytes(response.read())
 
 PROVIDERS = {"piper": Piper, "openai": OpenAI}
+
+def amplitudes(path, fps, ticks):
+    with wave.open(str(path)) as wav:
+        if wav.getsampwidth() != 2:
+            return []
+        rate = wav.getframerate()
+        channels = wav.getnchannels()
+        data = wav.readframes(wav.getnframes())
+    samples = [x[0] for x in struct.iter_unpack("<h", data)]
+    result = []
+    for tick in range(ticks):
+        chunk = samples[int(tick*rate/fps)*channels:int((tick+1)*rate/fps)*channels]
+        rms = math.sqrt(sum(x*x for x in chunk)/len(chunk))/32768 if chunk else 0
+        result.append(round(min(1.0, rms*5), 4))
+    return result
 
 def prepare(source, output, language, provider, voices):
     doc = json.loads(source.read_text(encoding="utf-8"))
@@ -56,6 +73,7 @@ def prepare(source, output, language, provider, voices):
         if duration > (line["end"]-line["begin"])/doc["fps"]:
             raise ValueError("Speech exceeds scheduled duration: "+line["actor"])
         line["audio"] = "res://audio/"+target.name
+        line["amplitudes"] = amplitudes(target, doc["fps"], line["end"]-line["begin"])
     doc["language"] = language
     doc["dialogue_mode"] = "both"
     output.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
