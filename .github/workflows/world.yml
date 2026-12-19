@@ -22,3 +22,5 @@ jobs:
       - run: ./shots_tests
       - run: c++ -std=c++20 -Wall -Wextra -Iengine tests/director_tests.cpp -o director_tests
       - run: ./director_tests
+      - run: c++ -std=c++20 -Wall -Wextra -Iengine tests/composition_tests.cpp -o composition_tests
+      - run: ./composition_tests
