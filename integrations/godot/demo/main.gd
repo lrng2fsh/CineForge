@@ -35,6 +35,18 @@ func _ready():
 	if not doc is Dictionary:
 		get_tree().quit(5)
 		return
+	var set_items: Array = doc.get("set_assets", []).duplicate()
+	if doc.has("layout"):
+		var layout: Dictionary = doc.layout
+		var requests: Array = layout.get("requests", [])
+		var generated: Array = bridge.layout_set(requests, int(layout.get("seed", 42)), float(layout.get("extent", 8.0)))
+		if generated.size() != requests.size():
+			frames.clear()
+			get_tree().quit(9)
+			return
+		set_items.append_array(generated)
+	doc["set_assets"] = set_items
+	doc.erase("layout")
 	frames = bridge.compile_scene(doc)
 	if frames.is_empty():
 		get_tree().quit(2)
@@ -82,16 +94,6 @@ func _ready():
 			get_tree().quit(4)
 			return
 		add_prop(p)
-	var set_items: Array = doc.get("set_assets", []).duplicate()
-	if doc.has("layout"):
-		var layout: Dictionary = doc.layout
-		var requests: Array = layout.get("requests", [])
-		var generated: Array = bridge.layout_set(requests, int(layout.get("seed", 42)), float(layout.get("extent", 8.0)))
-		if generated.size() != requests.size():
-			frames.clear()
-			get_tree().quit(9)
-			return
-		set_items.append_array(generated)
 	for item in set_items:
 		var pos: Array = item.get("position", [0,0,0])
 		var rgb: Array = item.get("color", [0.5,0.4,0.3])
