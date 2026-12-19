@@ -9,6 +9,30 @@ if (!$doc.scenes -or $doc.scenes.Count -gt 128) {throw "Invalid scene list"}
 $out=Join-Path $root "build/story"
 New-Item -ItemType Directory -Force $out | Out-Null
 $backup=[IO.File]::ReadAllBytes($movie)
+# Resolve consecutive same-location actor and dropped-object continuity before hashing.
+$positions=@{}
+$objectPositions=@{}
+$location=$null
+foreach($scene in $doc.scenes){
+ if(!$scene.location -or $scene.location -ne $location){$positions=@{};$objectPositions=@{}}
+ foreach($actor in $scene.actors){
+  if($positions.ContainsKey($actor.id)){$actor.start=$positions[$actor.id]}
+  $positions[$actor.id]=$actor.start
+  foreach($move in @($scene.actions | Where-Object {$_.kind -eq "move" -and $_.actor -eq $actor.id} | Sort-Object end)){
+   $positions[$actor.id]=$move.destination
+  }
+ }
+ foreach($obj in $scene.objects){
+  if($objectPositions.ContainsKey($obj.id)){$obj.position=$objectPositions[$obj.id]}
+  $objectPositions[$obj.id]=$obj.position
+  $events=@($scene.object_events | Where-Object {$_.object -eq $obj.id} | Sort-Object tick)
+  if($events.Count -gt 0){
+   # Object event state must be resolved by the native compiler; do not guess.
+   $objectPositions.Remove($obj.id)
+  }
+ }
+ $location=$scene.location
+}
 $utf8=New-Object System.Text.UTF8Encoding($false)
 $clips=@()
 # Cache only silent scenes; external speech assets need their own dependency tracking.
