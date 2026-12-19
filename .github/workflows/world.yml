@@ -1,0 +1,13 @@
+name: Procedural world tests
+on: [push, pull_request]
+jobs:
+  world:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: c++ -std=c++20 -Wall -Wextra -Iengine tests/world_tests.cpp -o world_tests
+      - run: ./world_tests
+      - run: c++ -std=c++20 -Wall -Wextra -Iengine tests/choreography_tests.cpp -o choreography_tests
+      - run: ./choreography_tests
+      - run: c++ -std=c++20 -Wall -Wextra -Iengine tests/movie_ir_tests.cpp -o movie_ir_tests
+      - run: ./movie_ir_tests

@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "fps": 30,
+  "ticks": 120,
+  "actors": [
+    {
+      "id": "blue",
+      "start": [
+        -3,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "red",
+      "start": [
+        3,
+        0,
+        0
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "kind": "move",
+      "actor": "blue",
+      "begin": 0,
+      "end": 84,
+      "destination": [
+        -0.7,
+        0,
+        0
+      ]
+    },
+    {
+      "kind": "move",
+      "actor": "red",
+      "begin": 0,
+      "end": 84,
+      "destination": [
+        0.7,
+        0,
+        0
+      ]
+    }
+  ]
+}
