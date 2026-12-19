@@ -17,3 +17,5 @@ jobs:
       - run: ./objects_tests
       - run: c++ -std=c++20 -Wall -Wextra -Iengine tests/shots_tests.cpp -o shots_tests
       - run: ./shots_tests
+      - run: c++ -std=c++20 -Wall -Wextra -Iengine tests/director_tests.cpp -o director_tests
+      - run: ./director_tests
