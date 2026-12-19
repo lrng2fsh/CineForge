@@ -1,4 +1,5 @@
 #include "core.hpp"
+#include "world.hpp"
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/godot.hpp>
@@ -11,10 +12,17 @@ class CineForgeBridge : public RefCounted {
  GDCLASS(CineForgeBridge, RefCounted)
 protected:
  static void _bind_methods(){
+ ClassDB::bind_method(D_METHOD("generate_world","seed","count","extent"), &CineForgeBridge::generate_world);
  ClassDB::bind_method(D_METHOD("humanoid","height"), &CineForgeBridge::humanoid);
  ClassDB::bind_method(D_METHOD("walk","start","end","seconds","fps"), &CineForgeBridge::walk);
  }
 public:
+ Array generate_world(int64_t seed,int count,double extent){
+ Array out; if(seed<0||seed>4294967295LL||count<0||count>10000||!std::isfinite(extent)||extent<4||extent>10000)return out;
+ for(const auto& p:cineforge::generate_world(static_cast<unsigned>(seed),static_cast<unsigned>(count),extent)){
+ Dictionary d; d["kind"]=p.kind==cineforge::PropKind::tree?0:1; d["position"]=Vector3(p.position.x,p.position.y,p.position.z); d["scale"]=p.scale; out.append(d);
+ } return out;
+ }
  Array humanoid(double h){
  Array out; if(!std::isfinite(h)||h<=0||h>100)return out;
  for(auto b:cineforge::humanoid(h)){Dictionary d;d["center"]=Vector3(b.center.x,b.center.y,b.center.z);d["size"]=Vector3(b.size.x,b.size.y,b.size.z);out.append(d);}return out;
