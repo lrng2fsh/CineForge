@@ -1,0 +1,2 @@
+# Encounter and camera prototype
+A parameterized two-actor approach-and-stop capability, synchronized on one fixed timeline. Camera distance follows actor separation and targets their midpoint. The demo uses a four-second encounter, not a general story planner. No dialogue, gesture semantics, collision solver, camera occlusion solver or shot cuts yet. Native and Godot smoke tests must pass before claiming verified output.
