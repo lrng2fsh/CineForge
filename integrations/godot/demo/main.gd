@@ -82,6 +82,24 @@ func _ready():
 			get_tree().quit(4)
 			return
 		add_prop(p)
+	for item in doc.get("set_assets", []):
+		var pos: Array = item.get("position", [0,0,0])
+		var rgb: Array = item.get("color", [0.5,0.4,0.3])
+		if pos.size() != 3 or rgb.size() != 3:
+			frames.clear()
+			get_tree().quit(8)
+			return
+		var parts: Array = bridge.prop_asset(item.get("kind", ""), item.get("scale", 1.0), Color(rgb[0],rgb[1],rgb[2]))
+		if parts.is_empty():
+			frames.clear()
+			get_tree().quit(8)
+			return
+		var root := Node3D.new()
+		add_child(root)
+		root.position = Vector3(pos[0],pos[1],pos[2])
+		root.rotation.y = float(item.get("yaw", 0.0))
+		for part in parts:
+			box(root,part.size,part.center,part.color)
 	add_child(camera)
 	camera.position = Vector3(6,5,9)
 	camera.look_at(Vector3(1.5,0.9,0))
