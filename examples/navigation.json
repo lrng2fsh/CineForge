@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "fps": 30,
+  "ticks": 120,
+  "navigation": true,
+  "actors": [
+    {
+      "id": "hero",
+      "start": [
+        -3,
+        0,
+        0
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "kind": "move",
+      "actor": "hero",
+      "begin": 0,
+      "end": 120,
+      "destination": [
+        3,
+        0,
+        0
+      ]
+    }
+  ],
+  "set_assets": [
+    {
+      "kind": "chair",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "scale": 1,
+      "color": [
+        0.45,
+        0.25,
+        0.12
+      ]
+    }
+  ],
+  "dialogue_mode": "none"
+}
