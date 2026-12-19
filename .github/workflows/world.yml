@@ -15,3 +15,5 @@ jobs:
       - run: ./capabilities_tests
       - run: c++ -std=c++20 -Wall -Wextra -Iengine tests/objects_tests.cpp -o objects_tests
       - run: ./objects_tests
+      - run: c++ -std=c++20 -Wall -Wextra -Iengine tests/shots_tests.cpp -o shots_tests
+      - run: ./shots_tests
