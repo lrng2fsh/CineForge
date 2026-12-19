@@ -1,0 +1,232 @@
+{
+  "id": "scene-1",
+  "location": "forest",
+  "version": 1,
+  "fps": 30,
+  "ticks": 449,
+  "navigation": true,
+  "dialogue_mode": "bubbles",
+  "actors": [
+    {
+      "id": "zombie",
+      "start": [
+        -1,
+        0,
+        0
+      ],
+      "zombie": true
+    },
+    {
+      "id": "hero",
+      "start": [
+        1,
+        0,
+        0
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "kind": "face",
+      "actor": "zombie",
+      "begin": 0,
+      "end": 74,
+      "destination": [
+        1.570796327,
+        0,
+        0
+      ]
+    },
+    {
+      "kind": "face",
+      "actor": "hero",
+      "begin": 0,
+      "end": 74,
+      "destination": [
+        -1.570796327,
+        0,
+        0
+      ]
+    },
+    {
+      "kind": "move",
+      "actor": "zombie",
+      "begin": 0,
+      "end": 74,
+      "destination": [
+        -0.2,
+        0,
+        0
+      ]
+    },
+    {
+      "kind": "draw_sword",
+      "actor": "hero",
+      "begin": 74,
+      "end": 104,
+      "destination": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "kind": "face",
+      "actor": "hero",
+      "begin": 149,
+      "end": 224,
+      "destination": [
+        -1.570796327,
+        0,
+        0
+      ]
+    },
+    {
+      "kind": "face",
+      "actor": "zombie",
+      "begin": 149,
+      "end": 224,
+      "destination": [
+        1.570796327,
+        0,
+        0
+      ]
+    },
+    {
+      "kind": "strike",
+      "actor": "hero",
+      "begin": 149,
+      "end": 194,
+      "destination": [
+        0,
+        0,
+        0
+      ],
+      "target": "zombie"
+    },
+    {
+      "kind": "face",
+      "actor": "hero",
+      "begin": 224,
+      "end": 299,
+      "destination": [
+        -1.570796327,
+        0,
+        0
+      ]
+    },
+    {
+      "kind": "face",
+      "actor": "zombie",
+      "begin": 224,
+      "end": 299,
+      "destination": [
+        1.570796327,
+        0,
+        0
+      ]
+    },
+    {
+      "kind": "block",
+      "actor": "hero",
+      "begin": 224,
+      "end": 269,
+      "destination": [
+        0,
+        0,
+        0
+      ],
+      "target": "zombie"
+    },
+    {
+      "kind": "face",
+      "actor": "hero",
+      "begin": 299,
+      "end": 374,
+      "destination": [
+        -1.570796327,
+        0,
+        0
+      ]
+    },
+    {
+      "kind": "face",
+      "actor": "zombie",
+      "begin": 299,
+      "end": 374,
+      "destination": [
+        1.570796327,
+        0,
+        0
+      ]
+    },
+    {
+      "kind": "dodge",
+      "actor": "hero",
+      "begin": 299,
+      "end": 344,
+      "destination": [
+        0,
+        0,
+        0
+      ],
+      "target": "zombie"
+    }
+  ],
+  "dialogue": [
+    {
+      "actor": "hero",
+      "begin": 374,
+      "end": 449,
+      "text": "Stay back!"
+    }
+  ],
+  "appearances": {
+    "hero": {
+      "skin": [
+        0.65,
+        0.45,
+        0.32
+      ],
+      "shirt": [
+        0.82,
+        0.2,
+        0.18
+      ],
+      "pants": [
+        0.2,
+        0.2,
+        0.25
+      ],
+      "hair": [
+        0.15,
+        0.1,
+        0.06
+      ],
+      "build": 1
+    },
+    "zombie": {
+      "skin": [
+        0.26,
+        0.62,
+        0.27
+      ],
+      "shirt": [
+        0.24,
+        0.36,
+        0.23
+      ],
+      "pants": [
+        0.25,
+        0.22,
+        0.19
+      ],
+      "hair": [
+        0.16,
+        0.24,
+        0.11
+      ],
+      "build": 1.08
+    }
+  }
+}

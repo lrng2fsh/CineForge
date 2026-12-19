@@ -4,3 +4,5 @@ ADR-001: C++20 independent core; Godot adapter rather than engine fork. ADR-002:
 ADR-005: Keep procedural surface materials, lighting and face presentation in the Godot adapter; retain the native geometry and animation interface. Prefer the Compatibility renderer until GPU benchmarks justify a more demanding mode.
 
 - Text Director V1: keep deterministic English-to-MovieIR compilation in C++ (no inference dependency). Free-form translation is an opt-in, external chat-completions provider returning the same restricted grammar, never executable code. Limit the initial action space to capabilities actually rendered; reject unsupported story beats. Separate planner and Godot native builds.
+
+- Combat V1: authored exchanges are deterministic data with explicit outcome and timing. Keep the native timeline renderer-independent, procedural weapon attachment and stylized pose visualization in Godot. Do not claim hit collision or injury simulation. Preserve equipment by stable actor ID across consecutive same-location scenes.

@@ -13,15 +13,21 @@ New-Item -ItemType Directory -Force $out | Out-Null
 $backup=[IO.File]::ReadAllBytes($movie)
 # Resolve consecutive same-location actor and dropped-object continuity before hashing.
 $positions=@{}
+$swords=@{}
 $objectPositions=@{}
 $location=$null
 foreach($scene in $doc.scenes){
  if($doc.appearances){
   $scene | Add-Member -NotePropertyName appearances -NotePropertyValue $doc.appearances -Force
  }
- if(!$scene.location -or $scene.location -ne $location){$positions=@{};$objectPositions=@{}}
+ if(!$scene.location -or $scene.location -ne $location){$positions=@{};$swords=@{};$objectPositions=@{}}
  foreach($actor in $scene.actors){
   if($positions.ContainsKey($actor.id)){$actor.start=$positions[$actor.id]}
+  if($swords.ContainsKey($actor.id)){
+   # Equipment persists at the same location; no implicit sheathing.
+   $actor | Add-Member -NotePropertyName sword -NotePropertyValue $swords[$actor.id] -Force
+  }
+  $swords[$actor.id]=[bool]$actor.sword -or @($scene.actions | Where-Object {$_.kind -eq "draw_sword" -and $_.actor -eq $actor.id}).Count -gt 0
   $positions[$actor.id]=$actor.start
   foreach($move in @($scene.actions | Where-Object {$_.kind -eq "move" -and $_.actor -eq $actor.id} | Sort-Object end)){
    $positions[$actor.id]=$move.destination

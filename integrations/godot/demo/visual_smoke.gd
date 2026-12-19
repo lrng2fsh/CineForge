@@ -44,5 +44,39 @@ func _run():
 		push_error("Lighting configuration failed")
 		quit(6)
 		return
+	var rig = preload("res://combat_rig.gd").new()
+	var limbs: Array[Node3D] = []
+	for i in range(4):
+		var limb := Node3D.new()
+		actor.add_child(limb)
+		limbs.append(limb)
+	var sword: Node3D = rig.make_sword(style, limbs[1], 0.54)
+	var sample := {"position": Vector3.ZERO, "yaw": 0.0, "gait": 0.0, "wave": 0.0, "sword": true, "swing": 0.9}
+	rig.apply(actor, limbs, sword, sample)
+	if not sword.visible or sword.get_child_count() != 4 or limbs[1].rotation.x > -1.0:
+		push_error("Sword or attack pose failed")
+		quit(7)
+		return
+	sample["sword"] = false
+	sample["swing"] = 0.0
+	sample["zombie"] = true
+	rig.apply(actor, limbs, sword, sample)
+	if sword.visible or limbs[0].rotation.x > -1.0 or limbs[1].rotation.x > -1.0:
+		push_error("Zombie pose failed")
+		quit(8)
+		return
+	sample["zombie"] = false
+	sample["dodge"] = 1.0
+	rig.apply(actor, limbs, sword, sample)
+	if absf(actor.rotation.z) < 0.3 or actor.position.length() < 0.1:
+		push_error("Dodge pose failed")
+		quit(9)
+		return
+	sample["dodge"] = 0.0
+	rig.apply(actor, limbs, sword, sample)
+	if actor.position != Vector3.ZERO or absf(actor.rotation.z) > 0.001:
+		push_error("Combat pose reset failed")
+		quit(10)
+		return
 	print("CineForge visual smoke passed")
 	quit()

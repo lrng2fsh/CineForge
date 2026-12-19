@@ -21,6 +21,10 @@ jobs:
         run: |
           cp examples/navigation.json integrations/godot/demo/movie.json
           timeout 60 ./Godot_v4.3-stable_linux.x86_64 --headless --path integrations/godot/demo --fixed-fps 30
+      - name: Smoke test combat scene
+        run: |
+          cp examples/combat.json integrations/godot/demo/movie.json
+          timeout 60 ./Godot_v4.3-stable_linux.x86_64 --headless --path integrations/godot/demo --fixed-fps 30
   windows-msvc:
     name: Windows Godot (${{ matrix.configuration }})
     runs-on: windows-2022
@@ -60,3 +64,9 @@ jobs:
           Copy-Item examples/navigation.json integrations/godot/demo/movie.json -Force
           & $env:GODOT_EXE --headless --path integrations/godot/demo --fixed-fps 30
           if ($LASTEXITCODE -ne 0) { throw "Godot navigation demo failed: $LASTEXITCODE" }
+      - name: Smoke test combat scene
+        timeout-minutes: 5
+        run: |
+          Copy-Item examples/combat.json integrations/godot/demo/movie.json -Force
+          & $env:GODOT_EXE --headless --path integrations/godot/demo --fixed-fps 30
+          if ($LASTEXITCODE -ne 0) { throw "Godot combat demo failed: $LASTEXITCODE" }

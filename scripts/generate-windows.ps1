@@ -32,10 +32,12 @@ Declare named actors first, e.g. A zombie named Zed. A villager named Ada.
 Use only these sentence forms (A/B are single-word actor names or roles):
 A meets B. A approaches B. A faces B. A walks left. A walks right.
 A waves. A waits. A says "dialogue". Next scene.
+A draws a sword. A strikes B. A blocks B. A dodges B.
+For combat, first arrange A meets B so they are close. A blocks B or A dodges B means B attacks and A defends in the same beat.
 Actions run sequentially; movement is along a short horizontal stage; never cross another actor.
 One sentence per action, separate by periods or newlines. Use double quotes for dialogue.
 No markdown, commentary, additional prose or unlisted actions. Use character names consistently.
-Do not pretend to implement unavailable features. If a material part of the request requires combat, weapons, different environments, special effects or other unavailable actions, return UNSUPPORTED followed by a plain reason.
+Do not pretend to implement unavailable features. If a material part of the request requires other weapons, different environments, special effects or other unavailable actions, return UNSUPPORTED followed by a plain reason.
 '@
     $headers = @{}
     if ($env:CINEFORGE_DIRECTOR_API_KEY) { $headers.Authorization = "Bearer $env:CINEFORGE_DIRECTOR_API_KEY" }

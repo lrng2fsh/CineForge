@@ -67,9 +67,9 @@ public:
  cineforge::MovieIR m; m.version=number(doc["version"]);m.fps=number(doc["fps"]);m.ticks=number(doc["ticks"]);
  if(doc["actors"].get_type()!=Variant::ARRAY||doc["actions"].get_type()!=Variant::ARRAY)return out;
  Array actors=doc["actors"],actions=doc["actions"];if(actors.size()>64||actions.size()>10000||m.ticks>18000)return out;
- for(int i=0;i<actors.size();++i){if(actors[i].get_type()!=Variant::DICTIONARY)return out;Dictionary a=actors[i];m.actors.push_back({str(a["id"]),vec(a["start"])});}
+ for(int i=0;i<actors.size();++i){if(actors[i].get_type()!=Variant::DICTIONARY)return out;Dictionary a=actors[i];auto flag=[&](const char* key){if(!a.has(key))return false;if(a[key].get_type()!=Variant::BOOL)throw std::invalid_argument("actor flag");return bool(a[key]);};m.actors.push_back({str(a["id"]),vec(a["start"]),flag("sword"),flag("zombie")});}
  auto registry=cineforge::default_capabilities();
- for(int i=0;i<actions.size();++i){if(actions[i].get_type()!=Variant::DICTIONARY)return out;Dictionary a=actions[i];registry.expand({str(a["kind"]),str(a["actor"]),number(a["begin"]),number(a["end"]),vec(a["destination"])},m);}
+ for(int i=0;i<actions.size();++i){if(actions[i].get_type()!=Variant::DICTIONARY)return out;Dictionary a=actions[i];registry.expand({str(a["kind"]),str(a["actor"]),number(a["begin"]),number(a["end"]),vec(a["destination"]),a.has("target")?str(a["target"]):std::string{}},m);}
  std::vector<cineforge::ObjectIR> objects;
  std::vector<cineforge::ObjectEvent> events;
  if(doc.has("objects")){if(doc["objects"].get_type()!=Variant::ARRAY)return out;Array list=doc["objects"];if(list.size()>128)return out;for(int i=0;i<list.size();++i){if(list[i].get_type()!=Variant::DICTIONARY)return out;Dictionary o=list[i];objects.push_back({str(o["id"]),vec(o["position"])});}}
@@ -113,7 +113,7 @@ public:
  }
  auto object_frames=cineforge::compile_objects(timeline,objects,events);
  size_t tick=0;
- for(auto& f:timeline){Dictionary d;Array samples;for(auto& a:f.actors){Dictionary x;x["id"]=String(a.id.c_str());x["position"]=Vector3(a.position.x,a.position.y,a.position.z);x["gait"]=a.gait;x["yaw"]=a.yaw;x["wave"]=a.wave;samples.append(x);}d["actors"]=samples;Array props;for(auto& o:object_frames[tick++]){Dictionary p;p["id"]=String(o.id.c_str());p["owner"]=String(o.owner.c_str());p["position"]=Vector3(o.position.x,o.position.y,o.position.z);props.append(p);}d["objects"]=props;d["camera"]=Vector3(f.camera.x,f.camera.y,f.camera.z);d["target"]=Vector3(f.target.x,f.target.y,f.target.z);out.append(d);}
+ for(auto& f:timeline){Dictionary d;Array samples;for(auto& a:f.actors){Dictionary x;x["id"]=String(a.id.c_str());x["position"]=Vector3(a.position.x,a.position.y,a.position.z);x["gait"]=a.gait;x["yaw"]=a.yaw;x["wave"]=a.wave;x["sword"]=a.sword;x["zombie"]=a.zombie;x["swing"]=a.swing;x["guard"]=a.guard;x["dodge"]=a.dodge;x["reaction"]=a.reaction;x["draw"]=a.draw;samples.append(x);}d["actors"]=samples;Array props;for(auto& o:object_frames[tick++]){Dictionary p;p["id"]=String(o.id.c_str());p["owner"]=String(o.owner.c_str());p["position"]=Vector3(o.position.x,o.position.y,o.position.z);props.append(p);}d["objects"]=props;d["camera"]=Vector3(f.camera.x,f.camera.y,f.camera.z);d["target"]=Vector3(f.target.x,f.target.y,f.target.z);out.append(d);}
  }catch(const std::invalid_argument&){}return out;
  }
  Array encounter(double separation,double gap,double seconds,int fps){

@@ -3,7 +3,7 @@
 #include <map>
 #include <functional>
 namespace cineforge {
-struct ActionIR { std::string kind,actor; unsigned begin,end; Vec3 destination; };
+struct ActionIR { std::string kind,actor; unsigned begin,end; Vec3 destination; std::string target{}; };
 class CapabilityRegistry {
  using Handler=std::function<void(const ActionIR&,MovieIR&)>;
  std::map<std::string,Handler> handlers;
@@ -22,6 +22,7 @@ inline CapabilityRegistry default_capabilities(){
  r.add("move",[](const ActionIR& a,MovieIR& m){m.moves.push_back({a.actor,a.begin,a.end,a.destination});});
  r.add("face",[](const ActionIR& a,MovieIR& m){m.poses.push_back({a.actor,a.kind,a.begin,a.end,a.destination});});
  r.add("wave",[](const ActionIR& a,MovieIR& m){m.poses.push_back({a.actor,a.kind,a.begin,a.end,a.destination});});
+ for(auto kind:{"draw_sword","strike","block","dodge"})r.add(kind,[](const ActionIR& a,MovieIR& m){m.combat.push_back({a.kind,a.actor,a.target,a.begin,a.end});});
  return r;
 }
 }

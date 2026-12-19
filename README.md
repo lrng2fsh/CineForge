@@ -16,3 +16,6 @@ See [Windows setup](docs/WINDOWS.md) for separate native build and movie renderi
 
 ## Generate a custom story
 The local text director compiles supported English action sentences into MovieIR story JSON, with optional chat-completions prompt translation. See [text-to-movie commands and limits](docs/TEXT_DIRECTOR.md).
+
+## Voxel action movies
+See [Combat V1](docs/COMBAT.md) for generating sword encounters, blocking, dodging, and zombie animation from supported text instructions.

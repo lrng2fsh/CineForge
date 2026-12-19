@@ -1,6 +1,8 @@
 extends Node3D
 var actors: Array[Node3D] = []
 var rigs: Array = []
+var swords: Array[Node3D] = []
+var combat_rig = preload("res://combat_rig.gd").new()
 var scene_objects: Dictionary = {}
 var camera := Camera3D.new()
 var frames: Array
@@ -56,6 +58,7 @@ func _ready():
 		add_child(actor)
 		actors.append(actor)
 		var limbs: Array[Node3D] = []
+		var sword: Node3D = null
 		for i in blocks.size():
 			var b: Dictionary = blocks[i]
 			var color: Color = b.color
@@ -65,11 +68,18 @@ func _ready():
 				pivot.position = b.center + Vector3(0,b.size.y/2,0)
 				box(pivot,b.size,Vector3(0,-b.size.y/2,0),color,"cloth")
 				limbs.append(pivot)
+				if i == 3:
+					# Only allocate a weapon mesh if this actor ever equips one.
+					for frame in frames:
+						if bool(frame.actors[j].get("sword", false)):
+							sword = combat_rig.make_sword(visuals, pivot, b.size.y)
+							break
 			else:
 				var surface := "skin" if i == 0 else ("wood" if i == 6 else "cloth")
 				box(actor,b.size,b.center,color,surface)
 		visuals.add_face(actor, blocks[0])
 		rigs.append(limbs)
+		swords.append(sword)
 	add_child(dialogue)
 	if not dialogue.configure(doc, actors, frames[0].actors):
 		frames.clear()
@@ -119,13 +129,7 @@ func _process(_delta):
 	camera.look_at(f.target)
 	for j in actors.size():
 		var sample: Dictionary = f.actors[j]
-		actors[j].position = sample.position
-		actors[j].rotation.y = sample.yaw
-		var gait: float = sample.gait
-		for i in rigs[j].size():
-			rigs[j][i].rotation.x = gait * (1 if i % 2 == 0 else -1)
-		if rigs[j].size() > 0:
-			rigs[j][0].rotation.x -= float(sample.wave)
+		combat_rig.apply(actors[j], rigs[j], swords[j], sample)
 	for o in f.objects:
 		var mesh: Node3D = scene_objects[o.id]
 		mesh.position = o.position

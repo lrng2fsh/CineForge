@@ -7,7 +7,7 @@ jobs:
   build:
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-latest, windows-2022]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -22,3 +22,13 @@ jobs:
           $story = Get-Content -Raw build/director/story.json | ConvertFrom-Json
           if ($story.scenes.Count -ne 2) { throw "Expected two scenes" }
           if ($story.appearances.zombie.skin[1] -le $story.appearances.zombie.skin[0]) { throw "Expected green zombie" }
+      - name: Windows combat planner smoke
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          & .\scripts\generate-windows.ps1 -Prompt 'A zombie meets a hero. The hero draws a sword. The hero strikes the zombie. Next scene. The hero blocks the zombie. The hero dodges the zombie.' -Duration 15 -PlanOnly
+          $story = Get-Content -Raw build/director/story.json | ConvertFrom-Json
+          if ($story.scenes.Count -ne 2) { throw "Expected two combat scenes" }
+          $hero = $story.scenes[1].actors | Where-Object id -eq hero
+          if (!$hero.sword) { throw "Expected persistent sword" }
+          if ("dodge" -notin $story.scenes[1].actions.kind) { throw "Expected dodge" }
