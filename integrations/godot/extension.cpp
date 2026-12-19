@@ -1,6 +1,7 @@
 #include "core.hpp"
 #include "assets.hpp"
 #include "layout.hpp"
+#include "navigation.hpp"
 #include <godot_cpp/variant/color.hpp>
 #include "world.hpp"
 #include "choreography.hpp"
@@ -73,6 +74,30 @@ public:
  std::vector<cineforge::ObjectEvent> events;
  if(doc.has("objects")){if(doc["objects"].get_type()!=Variant::ARRAY)return out;Array list=doc["objects"];if(list.size()>128)return out;for(int i=0;i<list.size();++i){if(list[i].get_type()!=Variant::DICTIONARY)return out;Dictionary o=list[i];objects.push_back({str(o["id"]),vec(o["position"])});}}
  if(doc.has("object_events")){if(doc["object_events"].get_type()!=Variant::ARRAY)return out;Array list=doc["object_events"];if(list.size()>10000)return out;for(int i=0;i<list.size();++i){if(list[i].get_type()!=Variant::DICTIONARY)return out;Dictionary e=list[i];events.push_back({number(e["tick"]),str(e["kind"]),str(e["object"]),str(e["actor"]),e.has("recipient")?str(e["recipient"]):std::string{}});}}
+ if(doc.has("navigation")){
+  Variant enabled=doc["navigation"];
+  if(enabled.get_type()!=Variant::BOOL)throw std::invalid_argument("navigation flag");
+  if(bool(enabled)){
+   if(doc.has("layout"))throw std::invalid_argument("resolve layout before navigation");
+   std::vector<cineforge::NavObstacle> obstacles;
+   for(auto& p:cineforge::generate_world(42,32,8.0))obstacles.push_back(cineforge::scenery_obstacle(p));
+   if(doc.has("set_assets")){
+    Variant v=doc["set_assets"];if(v.get_type()!=Variant::ARRAY)throw std::invalid_argument("set assets");
+    Array items=v;if(items.size()>224)throw std::invalid_argument("set asset limit");
+    for(int i=0;i<items.size();++i){
+     if(items[i].get_type()!=Variant::DICTIONARY)throw std::invalid_argument("set asset");
+     Dictionary q=items[i];
+     auto p=q.has("position")?vec(q["position"]):cineforge::Vec3{0,0,0};
+     auto rgb=q.has("color")?vec(q["color"]):cineforge::Vec3{0.5,0.4,0.3};
+     double scale=1;
+     if(q.has("scale")){Variant s=q["scale"];if(s.get_type()!=Variant::INT&&s.get_type()!=Variant::FLOAT)throw std::invalid_argument("set scale");scale=double(s);}
+     auto parts=cineforge::prop_asset(str(q["kind"]),scale,{rgb.x,rgb.y,rgb.z});
+     obstacles.push_back({p,cineforge::asset_footprint(parts)});
+    }
+   }
+   m=cineforge::route_movie(std::move(m),cineforge::Navigator(std::move(obstacles)));
+  }
+ }
  auto timeline=cineforge::compile_movie(m);
  std::vector<cineforge::ShotIR> shots;
  if(doc.has("shots")){if(doc["shots"].get_type()!=Variant::ARRAY)return out;Array list=doc["shots"];if(list.size()>10000)return out;for(int i=0;i<list.size();++i){if(list[i].get_type()!=Variant::DICTIONARY)return out;Dictionary q=list[i];shots.push_back({number(q["begin"]),number(q["end"]),str(q["kind"]),q.has("actor")?str(q["actor"]):std::string{},q.has("blend")?number(q["blend"]):0u});}}
