@@ -31,24 +31,31 @@ func _ready():
 	if bridge == null:
 		get_tree().quit(1)
 		return
-	var blocks: Array = bridge.humanoid(1.8)
 	var doc = JSON.parse_string(FileAccess.get_file_as_string("res://movie.json"))
 	if not doc is Dictionary:
 		get_tree().quit(5)
 		return
 	frames = bridge.compile_scene(doc)
-	if blocks.size() != 6 or frames.is_empty():
+	if frames.is_empty():
 		get_tree().quit(2)
 		return
 	for j in frames[0].actors.size():
+		var actor_id: String = frames[0].actors[j].id
+		var recipes: Dictionary = doc.get("appearances", {})
+		var recipe: Dictionary = recipes.get(actor_id, {"shirt": [0.2,0.4,0.8] if j == 0 else [0.8,0.2,0.2]})
+		var blocks: Array = bridge.character_asset(recipe)
+		if blocks.size() != 7:
+			frames.clear()
+			get_tree().quit(7)
+			return
 		var actor := Node3D.new()
 		add_child(actor)
 		actors.append(actor)
 		var limbs: Array[Node3D] = []
 		for i in blocks.size():
 			var b: Dictionary = blocks[i]
-			var color := Color.STEEL_BLUE if j == 0 else Color.INDIAN_RED
-			if i >= 2:
+			var color: Color = b.color
+			if i >= 2 and i < 6:
 				var pivot := Node3D.new()
 				actor.add_child(pivot)
 				pivot.position = b.center + Vector3(0,b.size.y/2,0)
