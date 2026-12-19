@@ -1,6 +1,7 @@
 extends Node3D
 var actors: Array[Node3D] = []
 var rigs: Array = []
+var scene_objects: Dictionary = {}
 var camera := Camera3D.new()
 var frames: Array
 var index := 0
@@ -55,6 +56,9 @@ func _ready():
 			else:
 				box(actor,b.size,b.center,color)
 		rigs.append(limbs)
+	for o in frames[0].objects:
+		var mesh := box(self,Vector3(0.3,0.3,0.3),o.position,Color.GOLD)
+		scene_objects[o.id] = mesh
 	var props: Array = bridge.generate_world(42, 32, 8.0)
 	if props.size() != 32 or props != bridge.generate_world(42, 32, 8.0):
 		get_tree().quit(3)
@@ -88,6 +92,9 @@ func _process(_delta):
 			rigs[j][i].rotation.x = gait * (1 if i % 2 == 0 else -1)
 		if rigs[j].size() > 0:
 			rigs[j][0].rotation.x -= float(sample.wave)
+	for o in f.objects:
+		var mesh: Node3D = scene_objects[o.id]
+		mesh.position = o.position
 	index += 1
 	if index >= frames.size():
 		get_tree().quit()
