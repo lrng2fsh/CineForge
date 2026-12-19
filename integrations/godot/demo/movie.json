@@ -122,5 +122,31 @@
       }
     }
   ],
-  "language": "en"
+  "language": "en",
+  "shots": [
+    {
+      "begin": 0,
+      "end": 55,
+      "kind": "wide"
+    },
+    {
+      "begin": 55,
+      "end": 90,
+      "kind": "medium",
+      "actor": "blue",
+      "blend": 8
+    },
+    {
+      "begin": 90,
+      "end": 110,
+      "kind": "reaction",
+      "actor": "red"
+    },
+    {
+      "begin": 110,
+      "end": 121,
+      "kind": "wide",
+      "blend": 6
+    }
+  ]
 }
