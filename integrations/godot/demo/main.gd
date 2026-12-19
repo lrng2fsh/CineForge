@@ -82,7 +82,17 @@ func _ready():
 			get_tree().quit(4)
 			return
 		add_prop(p)
-	for item in doc.get("set_assets", []):
+	var set_items: Array = doc.get("set_assets", []).duplicate()
+	if doc.has("layout"):
+		var layout: Dictionary = doc.layout
+		var requests: Array = layout.get("requests", [])
+		var generated: Array = bridge.layout_set(requests, int(layout.get("seed", 42)), float(layout.get("extent", 8.0)))
+		if generated.size() != requests.size():
+			frames.clear()
+			get_tree().quit(9)
+			return
+		set_items.append_array(generated)
+	for item in set_items:
 		var pos: Array = item.get("position", [0,0,0])
 		var rgb: Array = item.get("color", [0.5,0.4,0.3])
 		if pos.size() != 3 or rgb.size() != 3:
