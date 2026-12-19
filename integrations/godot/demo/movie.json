@@ -42,6 +42,28 @@
         0,
         0
       ]
+    },
+    {
+      "kind": "face",
+      "actor": "blue",
+      "begin": 84,
+      "end": 120,
+      "destination": [
+        1.570796,
+        0,
+        0
+      ]
+    },
+    {
+      "kind": "wave",
+      "actor": "blue",
+      "begin": 84,
+      "end": 120,
+      "destination": [
+        0,
+        0,
+        0
+      ]
     }
   ]
 }
