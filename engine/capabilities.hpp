@@ -20,6 +20,8 @@ public:
 inline CapabilityRegistry default_capabilities(){
  CapabilityRegistry r;
  r.add("move",[](const ActionIR& a,MovieIR& m){m.moves.push_back({a.actor,a.begin,a.end,a.destination});});
+ r.add("face",[](const ActionIR& a,MovieIR& m){m.poses.push_back({a.actor,a.kind,a.begin,a.end,a.destination});});
+ r.add("wave",[](const ActionIR& a,MovieIR& m){m.poses.push_back({a.actor,a.kind,a.begin,a.end,a.destination});});
  return r;
 }
 }
