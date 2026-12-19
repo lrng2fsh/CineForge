@@ -1,0 +1,203 @@
+#include "text_director.hpp"
+#include <cctype>
+#include <iomanip>
+#include <locale>
+#include <sstream>
+
+namespace cineforge {
+namespace {
+std::string trim(std::string s) {
+ auto a=s.find_first_not_of(" \r\n\t");
+ if(a==std::string::npos)return {};
+ return s.substr(a,s.find_last_not_of(" \r\n\t")-a+1);
+}
+std::string lower(std::string s){
+ for(char& c:s)if(c>='A'&&c<='Z')c=char(c-'A'+'a');
+ return s;
+}
+std::vector<std::string> clauses(std::string_view p){
+ std::vector<std::string> out; std::string part; bool quoted=false;
+ for(char c:p){
+  if(c=='"')quoted=!quoted;
+  if(!quoted&&(c=='.'||c==';'||c=='\n'||c=='!'||c=='?')){
+   if(auto s=trim(part);!s.empty())out.push_back(s);
+   part.clear();
+  }else part+=c;
+ }
+ if(quoted)throw std::invalid_argument("unclosed dialogue quote");
+ if(auto s=trim(part);!s.empty())out.push_back(s);
+ if(out.empty()||out.size()>128)throw std::invalid_argument("expected 1-128 clauses");
+ return out;
+}
+std::string actor_id(std::string raw){
+ auto s=lower(trim(raw));
+ for(auto article:{"a ","an ","the "})if(s.starts_with(article)){s.erase(0,std::char_traits<char>::length(article));break;}
+ if(s.empty()||s.size()>32||!std::all_of(s.begin(),s.end(),[](char c){return (c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_';}))
+  throw std::invalid_argument("actor must be a single name or role: "+raw);
+ return s;
+}
+struct Beat { std::string actor,verb,target,line; };
+struct Cast { std::string id,role; };
+struct Parsed { std::vector<Cast> cast; std::vector<std::vector<Beat>> scenes{1}; };
+Parsed parse(std::string_view prompt){
+ Parsed p;
+ auto declare=[&](std::string id,std::string role){
+  for(auto& a:p.cast)if(a.id==id){if(!role.empty()&&role!=a.role)throw std::invalid_argument("conflicting actor role: "+id);return;}
+  if(p.cast.size()>=5)throw std::invalid_argument("local director supports at most five actors");
+  p.cast.push_back({id,role.empty()?id:role});
+ };
+ auto reference=[&](std::string s){auto id=actor_id(s);declare(id,{});return id;};
+ for(auto& original:clauses(prompt)){
+  auto s=lower(original);
+  if(s=="next scene"){
+   if(p.scenes.back().empty())throw std::invalid_argument("empty scene");
+   p.scenes.emplace_back();continue;
+  }
+  if(auto named=s.find(" named ");named!=std::string::npos&&s.find('"')==std::string::npos){
+   if(p.scenes.size()!=1||!p.scenes[0].empty())throw std::invalid_argument("declare named actors before the first action");
+   auto role=actor_id(s.substr(0,named)),id=actor_id(s.substr(named+7));
+   declare(id,role);continue;
+  }
+  Beat b;
+  bool recognized=false;
+  for(auto verb:{" says "," approaches "," meets "," faces "," walks "," waves"," waits"}){
+   auto at=s.find(verb);if(at==std::string::npos)continue;
+   b.actor=reference(s.substr(0,at));b.verb=trim(verb);
+   auto tail=trim(original.substr(at+std::char_traits<char>::length(verb)));
+   if(b.verb=="says"){
+    if(tail.size()<3||tail.front()!='"'||tail.back()!='"'||tail.substr(1,tail.size()-2).find('"')!=std::string::npos)
+     throw std::invalid_argument("dialogue must be in double quotes");
+    b.line=tail.substr(1,tail.size()-2);
+    if(trim(b.line).empty()||b.line.size()>240)throw std::invalid_argument("dialogue length");
+   }else if(b.verb=="approaches"||b.verb=="meets"||b.verb=="faces"){
+    b.target=reference(tail);
+    if(b.target==b.actor)throw std::invalid_argument("actor cannot target itself");
+   }else if(b.verb=="walks"){
+    b.target=lower(tail);
+    if(b.target!="left"&&b.target!="right")throw std::invalid_argument("walks requires left or right");
+   }else if(!tail.empty())throw std::invalid_argument("unexpected words after "+b.verb);
+   recognized=true;break;
+  }
+  if(!recognized)throw std::invalid_argument("unsupported clause: "+original);
+  p.scenes.back().push_back(std::move(b));
+ }
+ if(p.scenes.back().empty())throw std::invalid_argument("story needs an action in every scene");
+ return p;
+}
+CharacterRecipe appearance(const Cast& a,size_t i){
+ CharacterRecipe r;
+ constexpr Color palette[]={{0.18,0.35,0.85},{0.82,0.2,0.18},{0.65,0.43,0.15},{0.48,0.25,0.68},{0.2,0.6,0.55}};
+ r.shirt=palette[i%5];
+ if(a.role=="zombie"){
+  r.skin={0.26,0.62,0.27};r.shirt={0.24,0.36,0.23};r.pants={0.25,0.22,0.19};r.hair={0.16,0.24,0.11};r.build=1.08;
+ }else if(a.role=="villager"){r.shirt={0.54,0.34,0.18};r.build=1.12;}
+ return r;
+}
+std::string quote(std::string_view s){
+ std::ostringstream o;o<<'"';
+ for(unsigned char c:s){
+  if(c=='"'||c=='\\')o<<'\\'<<char(c);
+  else if(c<32)o<<"\\u00"<<std::hex<<std::setw(2)<<std::setfill('0')<<unsigned(c);
+  else o<<char(c);
+ }
+ o<<'"';return o.str();
+}
+void vec(std::ostream& o,Vec3 v){o<<'['<<v.x<<','<<v.y<<','<<v.z<<']';}
+void rgb(std::ostream& o,Color c){vec(o,{c.r,c.g,c.b});}
+}
+TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
+ if(prompt.empty()||prompt.size()>16000||duration_seconds<2||duration_seconds>300)throw std::invalid_argument("prompt/duration bounds (2-300 seconds)");
+ auto p=parse(prompt);
+ unsigned count=0;
+ for(auto& s:p.scenes)count+=static_cast<unsigned>(s.size());
+ unsigned total=duration_seconds*30;
+ if(total<30*count+static_cast<unsigned>(p.scenes.size()))throw std::invalid_argument("allow at least one second per action plus scene boundaries");
+ unsigned available=total-static_cast<unsigned>(p.scenes.size()),remaining=available,beats_left=count;
+ TextStory story;
+ std::map<std::string,Vec3> positions;
+ std::map<std::string,double> yaws;
+ for(size_t i=0;i<p.cast.size();++i){
+  auto& a=p.cast[i];
+  positions[a.id]={(double(i)-double(p.cast.size()-1)/2.0)*2.0,0,0};
+  story.appearances[a.id]=appearance(a,i);
+  yaws[a.id]=0;
+ }
+ std::vector<NavObstacle> obstacles;
+ for(auto& prop:generate_world(42,32,8.0))obstacles.push_back(scenery_obstacle(prop));
+ Navigator nav(std::move(obstacles));
+ for(auto& beats:p.scenes){
+  TextScene scene;
+  for(auto& a:p.cast)scene.movie.actors.push_back({a.id,positions.at(a.id)});
+  auto registry=default_capabilities();
+  unsigned cursor=0;
+  auto action=[&](std::string kind,std::string actor,unsigned begin,unsigned end,Vec3 dest){
+   ActionIR a{std::move(kind),std::move(actor),begin,end,dest};
+   registry.expand(a,scene.movie);scene.actions.push_back(std::move(a));
+  };
+  auto face=[&](const std::string& actor,unsigned begin,unsigned end,double yaw){
+   action("face",actor,begin,end,{yaw,0,0});yaws[actor]=yaw;
+  };
+  auto initial_yaws=yaws;
+  for(auto& beat:beats){
+   unsigned span=remaining/beats_left;remaining-=span;--beats_left;
+   unsigned end=cursor+span;auto& pos=positions.at(beat.actor);
+   if(beat.verb=="says")scene.dialogue.push_back({{cursor,end,beat.actor},beat.line});
+   else if(beat.verb=="waves")action("wave",beat.actor,cursor,end,{0,0,0});
+   else if(beat.verb=="faces"){
+    auto q=positions.at(beat.target);face(beat.actor,cursor,end,std::atan2(q.x-pos.x,q.z-pos.z));
+   }else if(beat.verb=="walks"||beat.verb=="approaches"||beat.verb=="meets"){
+    Vec3 q=pos;
+    if(beat.verb=="walks")q.x+=beat.target=="left"?-1.5:1.5;
+    else{
+     auto target=positions.at(beat.target);double d=target.x-pos.x;
+     if(std::abs(d)<1.2)throw std::invalid_argument("actors already touching or too close to approach");
+     q.x=target.x-(d>0?1.2:-1.2);
+    }
+    if(std::abs(q.x)>6)throw std::invalid_argument("movement exceeds central stage");
+    for(auto& [id,other]:positions)if(id!=beat.actor){
+     if(other.x>=std::min(pos.x,q.x)-0.8&&other.x<=std::max(pos.x,q.x)+0.8)
+      throw std::invalid_argument("movement crosses another actor: "+id);
+    }
+    if(!nav.clear(pos,q))throw std::invalid_argument("movement blocked by scenery");
+    face(beat.actor,cursor,end,std::atan2(q.x-pos.x,q.z-pos.z));
+    if(beat.verb=="meets")face(beat.target,cursor,end,std::atan2(q.x-positions.at(beat.target).x,0.0));
+    action("move",beat.actor,cursor,end,q);pos=q;
+   }
+   cursor=end;
+  }
+  for(auto& [actor,yaw]:initial_yaws){
+   bool starts_facing=std::any_of(scene.actions.begin(),scene.actions.end(),[&](const auto& a){return a.kind=="face"&&a.actor==actor&&a.begin==0;});
+   if(!starts_facing)action("face",actor,0,1,{yaw,0,0});
+  }
+  scene.movie.ticks=cursor;
+  validate(scene.movie);
+  for(auto& a:scene.movie.actors)if(!nav.clear(a.start,a.start))throw std::invalid_argument("blocked actor start");
+  std::vector<DialogueCue> cues;
+  for(auto& l:scene.dialogue)cues.push_back(l.cue);
+  (void)plan_shots(scene.movie,cues);
+  story.scenes.push_back(std::move(scene));
+ }
+ return story;
+}
+std::string story_json(const TextStory& story){
+ std::ostringstream o;o.imbue(std::locale::classic());o<<std::setprecision(10);
+ o<<"{\n  \"appearances\": {";bool first=true;
+ for(auto& [id,r]:story.appearances){
+  if(!first)o<<',';
+  first=false;
+  o<<'\n'<<"    "<<quote(id)<<": {\"skin\":";rgb(o,r.skin);o<<",\"shirt\":";rgb(o,r.shirt);o<<",\"pants\":";rgb(o,r.pants);o<<",\"hair\":";rgb(o,r.hair);o<<",\"build\":"<<r.build<<'}';
+ }
+ o<<"\n  },\n  \"scenes\": [";
+ for(size_t i=0;i<story.scenes.size();++i){
+  auto& s=story.scenes[i];if(i)o<<',';
+  o<<"\n    {\"id\":\"scene-"<<i+1<<"\",\"location\":\"forest\",\"version\":1,\"fps\":30,\"ticks\":"<<s.movie.ticks<<",\"navigation\":true,\"dialogue_mode\":\"bubbles\",\"actors\":[";
+  for(size_t j=0;j<s.movie.actors.size();++j){auto& a=s.movie.actors[j];if(j)o<<',';o<<"{\"id\":"<<quote(a.id)<<",\"start\":";vec(o,a.start);o<<'}';}
+  o<<"],\"actions\":[";
+  for(size_t j=0;j<s.actions.size();++j){auto& a=s.actions[j];if(j)o<<',';o<<"{\"kind\":"<<quote(a.kind)<<",\"actor\":"<<quote(a.actor)<<",\"begin\":"<<a.begin<<",\"end\":"<<a.end<<",\"destination\":";vec(o,a.destination);o<<'}';}
+  o<<"],\"dialogue\":[";
+  for(size_t j=0;j<s.dialogue.size();++j){auto& l=s.dialogue[j];if(j)o<<',';o<<"{\"actor\":"<<quote(l.cue.actor)<<",\"begin\":"<<l.cue.begin<<",\"end\":"<<l.cue.end<<",\"text\":"<<quote(l.text)<<'}';}
+  o<<"]}";
+ }
+ o<<"\n  ]\n}\n";return o.str();
+}
+}

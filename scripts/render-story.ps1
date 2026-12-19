@@ -1,8 +1,10 @@
-param([Parameter(Mandatory=$true)][string]$Story,[string]$Godot="godot")
+param([Parameter(Mandatory=$true)][string]$Story,[string]$Godot="godot",[switch]$SkipBuild)
 $ErrorActionPreference="Stop"
 $root=Split-Path -Parent $PSScriptRoot
 $project=Join-Path $root "integrations/godot/demo"
 $movie=Join-Path $project "movie.json"
+if($SkipBuild -and !(Test-Path -LiteralPath (Join-Path $project "bin/cineforge.dll") -PathType Leaf)){throw "Missing staged extension. Run build-windows.ps1 first."}
+Get-Command ffmpeg -ErrorAction Stop | Out-Null
 $storyPath=(Resolve-Path $Story).Path
 $doc=Get-Content -Raw $storyPath | ConvertFrom-Json
 if (!$doc.scenes -or $doc.scenes.Count -gt 128) {throw "Invalid scene list"}
@@ -64,7 +66,7 @@ try {
   if($cacheAllowed -and !$hasAudio -and (Test-Path $cached) -and (Get-Item $cached).Length -gt 0){
    Copy-Item $cached $clip -Force
   } else {
-   if (!$built) {
+   if (!$built -and !$SkipBuild) {
     & (Join-Path $PSScriptRoot "build-windows.ps1")
     $built=$true
    }

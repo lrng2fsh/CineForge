@@ -1,0 +1,80 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory=$true)][string]$Prompt,
+    [ValidateRange(2,300)][int]$Duration = 12,
+    [string]$Godot = "godot",
+    [string]$Output,
+    [switch]$PlanOnly,
+    [switch]$SkipNativeBuild,
+    [ValidateSet("Local","ChatCompletions")][string]$Director = "Local",
+    [string]$DirectorEndpoint,
+    [string]$DirectorModel
+)
+$ErrorActionPreference = "Stop"
+$root = Split-Path -Parent $PSScriptRoot
+$build = Join-Path $root "build/director"
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+New-Item -ItemType Directory -Force $build | Out-Null
+if ([string]::IsNullOrWhiteSpace($Prompt) -or $Prompt.Length -gt 16000) {
+    throw "Prompt must contain 1-16000 characters."
+}
+$scriptText = $Prompt
+if ($Director -eq "ChatCompletions") {
+    if (!$DirectorModel -or !$DirectorEndpoint) { throw "Specify -DirectorModel and -DirectorEndpoint." }
+    $uri = [Uri]$DirectorEndpoint
+    if (!$uri.IsAbsoluteUri -or ($uri.Scheme -ne "https" -and !($uri.Scheme -eq "http" -and $uri.IsLoopback))) {
+        throw "Director endpoint must use HTTPS or loopback HTTP."
+    }
+    $instructions = @'
+Translate the user's cinematic prompt into a constrained CineForge action script, not JSON or code.
+The engine supports one voxel forest stage, at most five actors, all present throughout.
+Declare named actors first, e.g. A zombie named Zed. A villager named Ada.
+Use only these sentence forms (A/B are single-word actor names or roles):
+A meets B. A approaches B. A faces B. A walks left. A walks right.
+A waves. A waits. A says "dialogue". Next scene.
+Actions run sequentially; movement is along a short horizontal stage; never cross another actor.
+One sentence per action, separate by periods or newlines. Use double quotes for dialogue.
+No markdown, commentary, additional prose or unlisted actions. Use character names consistently.
+Do not pretend to implement unavailable features. If a material part of the request requires combat, weapons, different environments, special effects or other unavailable actions, return UNSUPPORTED followed by a plain reason.
+'@
+    $headers = @{}
+    if ($env:CINEFORGE_DIRECTOR_API_KEY) { $headers.Authorization = "Bearer $env:CINEFORGE_DIRECTOR_API_KEY" }
+    $body = @{
+        model = $DirectorModel
+        messages = @(
+            @{role="system";content=$instructions}
+            @{role="user";content="Duration: $Duration seconds. Story: $Prompt"}
+        )
+        temperature = 0
+    } | ConvertTo-Json -Depth 8
+    $response = Invoke-RestMethod -Uri $uri -Method Post -Headers $headers -ContentType "application/json; charset=utf-8" -Body ($utf8.GetBytes($body)) -TimeoutSec 120
+    $scriptText = [string]$response.choices[0].message.content
+    if ([string]::IsNullOrWhiteSpace($scriptText)) { throw "Director returned no action script." }
+    if ($scriptText.TrimStart().StartsWith("UNSUPPORTED", [StringComparison]::OrdinalIgnoreCase)) { throw $scriptText }
+}
+function Run([string]$Exe,[string[]]$Arguments) {
+    & $Exe @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "$Exe failed ($LASTEXITCODE)" }
+}
+$promptFile = Join-Path $build "prompt.txt"
+$storyFile = Join-Path $build "story.json"
+[IO.File]::WriteAllText($promptFile,$scriptText,$utf8)
+# Build the small standalone planner independently of godot-cpp.
+Run "cmake" @("-S",$root,"-B",$build,"-G","Visual Studio 17 2022","-A","x64")
+Run "cmake" @("--build",$build,"--config","Release","--target","cineforge")
+$planner = Join-Path $build "Release/cineforge.exe"
+Run $planner @("plan","--prompt-file",$promptFile,"--duration","$Duration","--output",$storyFile)
+if ($Director -eq "ChatCompletions") { Write-Host "Director action script: $promptFile" }
+Write-Host "Story JSON: $storyFile"
+if ($PlanOnly) { return }
+& (Join-Path $PSScriptRoot "render-story.ps1") -Story $storyFile -Godot $Godot -SkipBuild:$SkipNativeBuild
+$movie = Join-Path $root "build/story/movie.mp4"
+if ($Output) {
+    $target = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
+    if ([IO.Path]::GetExtension($target) -ine ".mp4") { throw "Output must have an .mp4 extension." }
+    if ([IO.Path]::GetFullPath($movie) -ine [IO.Path]::GetFullPath($target)) {
+        Copy-Item -LiteralPath $movie -Destination $target -Force
+    }
+    $movie = $target
+}
+Write-Host "Movie: $movie"

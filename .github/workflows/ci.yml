@@ -14,3 +14,11 @@ jobs:
       - run: cmake -S . -B build
       - run: cmake --build build --config Release
       - run: ctest --test-dir build -C Release --output-on-failure
+      - name: Windows text planner smoke
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          & .\scripts\generate-windows.ps1 -Prompt 'A hero meets a zombie. The hero says "Stay back!". Next scene. The zombie waves.' -Duration 9 -PlanOnly
+          $story = Get-Content -Raw build/director/story.json | ConvertFrom-Json
+          if ($story.scenes.Count -ne 2) { throw "Expected two scenes" }
+          if ($story.appearances.zombie.skin[1] -le $story.appearances.zombie.skin[0]) { throw "Expected green zombie" }

@@ -1,0 +1,22 @@
+#pragma once
+#include "assets.hpp"
+#include "capabilities.hpp"
+#include "navigation.hpp"
+#include "director.hpp"
+#include <map>
+#include <string_view>
+
+namespace cineforge {
+struct TextScene {
+ MovieIR movie;
+ std::vector<ActionIR> actions;
+ struct Line { DialogueCue cue; std::string text; };
+ std::vector<Line> dialogue;
+};
+struct TextStory {
+ std::vector<TextScene> scenes;
+ std::map<std::string,CharacterRecipe> appearances;
+};
+TextStory plan_text(std::string_view prompt, unsigned duration_seconds);
+std::string story_json(const TextStory& story);
+}

@@ -13,3 +13,6 @@ The initial CLI emits a deterministic procedural motion timeline, not a rendered
 ## Windows Godot rendering
 
 See [Windows setup](docs/WINDOWS.md) for separate native build and movie rendering commands, including optional MP4 export.
+
+## Generate a custom story
+The local text director compiles supported English action sentences into MovieIR story JSON, with optional chat-completions prompt translation. See [text-to-movie commands and limits](docs/TEXT_DIRECTOR.md).

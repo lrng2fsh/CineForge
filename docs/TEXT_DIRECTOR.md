@@ -1,0 +1,29 @@
+# Text-to-movie milestone: local director
+The renderer-independent C++20 planner compiles a constrained English action script into the existing story JSON / MovieIR format. It is not a general-purpose language model. No generative video models, API key, or third-party JSON library are required for local mode.
+
+## Windows usage
+From the repository root, with Godot and FFmpeg installed:
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+& .\scripts\generate-windows.ps1 -Prompt 'A hero meets a zombie. The hero says "Stay back!". The zombie says "Grrrr!". Next scene. The hero waves.' -Duration 12 -Godot 'C:\work\dev\tools\Godot_v4.3-stable_win64_console.exe' -SkipNativeBuild
+```
+Output: `build/story/movie.mp4`. Remove `-SkipNativeBuild` if the Godot extension has not been built or is out of date. `-Output path.mp4` copies the result to an existing parent folder. `-PlanOnly` skips Godot and FFmpeg entirely and writes `build/director/story.json`. The small native planner is built incrementally in `build/director`, separate from godot-cpp.
+
+In Windows PowerShell, run the script directly (with execution policy permitting), e.g. `& .\scripts\generate-windows.ps1 -Prompt $prompt -PlanOnly`, to avoid loss of embedded quotation marks when launching a nested powershell.exe. The prompt can contain periods or newlines inside dialogue. For native CLI, use `cineforge plan --prompt-file prompt.txt --duration 12 --output story.json` (UTF-8 with optional BOM).
+
+## Local language
+- Introduce named characters before actions: `A zombie named Zed. A villager named Ada.` Otherwise names or single-word roles are introduced on first use. Actor IDs are case-insensitive ASCII names; quoted dialogue may be UTF-8.
+- Actions: `Ada meets Zed.`, `Ada approaches Zed.`, `Ada faces Zed.`, `Ada walks left.`, `Ada walks right.`, `Ada waves.`, `Ada waits.`, `Ada says "Hello!"`.
+- `Next scene.` starts another clip at the same location. All cast members are present throughout; positions, explicit facing and appearances persist. Actions are sequential, with at least one second per action plus scene boundary frames. At 30 fps, the planned total frame count is exactly duration × 30; actual encoded movie duration is not yet measured.
+- Bounds: 2–300 seconds, up to five actors, 128 clauses. All movement is on the central forest corridor, with scenery and stationary actor clearance validated. Unsupported verbs, blocked movement, unknown syntax, and insufficient duration fail explicitly.
+- Zombies currently use a green procedural appearance, not a specialized rig. The local director has no combat, weapons, day/night, new environments, action semantics beyond the grammar, speech synthesis or arbitrary plot expansion. Dialogue bubbles use the existing renderer; speech can be added separately using the existing speech tooling.
+
+## Optional prompt translator
+For freer natural-language input, explicitly select an OpenAI-compatible chat-completions endpoint that accepts a model and messages and returns choices[0].message.content:
+```powershell
+& .\scripts\generate-windows.ps1 -Director ChatCompletions -DirectorEndpoint 'http://localhost:11434/v1/chat/completions' -DirectorModel 'YOUR_INSTALLED_MODEL' -Prompt 'Create a short friendly encounter between a villager and a zombie' -Duration 15 -PlanOnly
+```
+The endpoint receives the prompt and supported grammar. Configure `CINEFORGE_DIRECTOR_API_KEY` in the environment if the endpoint requires a bearer token; local mode has no network access. The endpoint is opt-in, restricted to HTTPS or loopback HTTP. Only its returned action text is parsed by the native planner; nothing generated is executed as code. Review the action script (`build/director/prompt.txt`) and story JSON before rendering. Compatibility with live model servers is not yet verified. The example does not imply that a model has been installed.
+
+## Verification
+The C++ unit tests cover independent prompts, appearance, escaping, deterministic output, scene count, position and yaw continuity, frame budget and unsupported inputs. The standalone CLI is included in the existing CMake CI. Windows CI also invokes the plan-only wrapper. Full multi-scene graphical rendering and external provider calls require separate runtime validation.
