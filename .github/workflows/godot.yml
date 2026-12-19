@@ -16,3 +16,7 @@ jobs:
           unzip -q Godot_v4.3-stable_linux.x86_64.zip
           timeout 180 ./Godot_v4.3-stable_linux.x86_64 --headless --path integrations/godot/demo --editor --import
           timeout 60 ./Godot_v4.3-stable_linux.x86_64 --headless --path integrations/godot/demo --fixed-fps 30
+      - name: Smoke test navigation scene
+        run: |
+          cp examples/navigation.json integrations/godot/demo/movie.json
+          timeout 60 ./Godot_v4.3-stable_linux.x86_64 --headless --path integrations/godot/demo --fixed-fps 30
