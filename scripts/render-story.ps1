@@ -11,6 +11,15 @@ New-Item -ItemType Directory -Force $out | Out-Null
 $backup=[IO.File]::ReadAllBytes($movie)
 $utf8=New-Object System.Text.UTF8Encoding($false)
 $clips=@()
+# Cache only silent scenes; external speech assets need their own dependency tracking.
+$revision=(& git -C $root rev-parse HEAD)
+if($LASTEXITCODE -ne 0){throw "Cannot determine engine revision"}
+$dirty=(& git -C $root status --porcelain --untracked-files=normal)
+$cacheAllowed= !$dirty
+$sha=[Security.Cryptography.SHA256]::Create()
+function Key([string]$value){
+ return [BitConverter]::ToString($sha.ComputeHash($utf8.GetBytes($value))).Replace("-","").ToLowerInvariant()
+}
 function Run([string]$exe,[string[]]$argv){
  & $exe @argv
  if($LASTEXITCODE -ne 0){throw "$exe failed: $LASTEXITCODE"}
@@ -20,10 +29,18 @@ try {
  foreach($scene in $doc.scenes){
   if($scene.fps -ne 30){throw "Renderer currently requires 30 fps"}
   $json=$scene | ConvertTo-Json -Depth 100
-  [IO.File]::WriteAllText($movie,$json,$utf8)
-  & (Join-Path $PSScriptRoot "render-windows.ps1") -Godot $Godot
   $clip=Join-Path $out ("scene-{0:D4}.mp4" -f $i)
-  Run "ffmpeg" @("-y","-i",(Join-Path $root "build/cineforge-demo.avi"),"-c:v","libx264","-pix_fmt","yuv420p","-c:a","aac","-ar","48000",$clip)
+  $key=Key ("v1|$revision|$Godot|$json")
+  $cached=Join-Path $out ("cache-"+$key+".mp4")
+  $hasAudio=@($scene.dialogue | Where-Object { $_.audio }).Count -gt 0
+  if($cacheAllowed -and !$hasAudio -and (Test-Path $cached) -and (Get-Item $cached).Length -gt 0){
+   Copy-Item $cached $clip -Force
+  } else {
+   [IO.File]::WriteAllText($movie,$json,$utf8)
+   & (Join-Path $PSScriptRoot "render-windows.ps1") -Godot $Godot
+   Run "ffmpeg" @("-y","-i",(Join-Path $root "build/cineforge-demo.avi"),"-c:v","libx264","-pix_fmt","yuv420p","-c:a","aac","-ar","48000",$clip)
+   if($cacheAllowed -and !$hasAudio){Copy-Item $clip $cached -Force}
+  }
   $clips+=("file 'scene-{0:D4}.mp4'" -f $i)
   $i++
  }
