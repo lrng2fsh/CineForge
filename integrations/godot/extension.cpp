@@ -4,6 +4,9 @@
 #include "movie_ir.hpp"
 #include "capabilities.hpp"
 #include "objects.hpp"
+#include "shots.hpp"
+#include "director.hpp"
+#include "composition.hpp"
 #include <godot_cpp/variant/string.hpp>
 #include <godot_cpp/variant/variant.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
@@ -42,6 +45,18 @@ public:
  if(doc.has("objects")){if(doc["objects"].get_type()!=Variant::ARRAY)return out;Array list=doc["objects"];if(list.size()>128)return out;for(int i=0;i<list.size();++i){if(list[i].get_type()!=Variant::DICTIONARY)return out;Dictionary o=list[i];objects.push_back({str(o["id"]),vec(o["position"])});}}
  if(doc.has("object_events")){if(doc["object_events"].get_type()!=Variant::ARRAY)return out;Array list=doc["object_events"];if(list.size()>10000)return out;for(int i=0;i<list.size();++i){if(list[i].get_type()!=Variant::DICTIONARY)return out;Dictionary e=list[i];events.push_back({number(e["tick"]),str(e["kind"]),str(e["object"]),str(e["actor"]),e.has("recipient")?str(e["recipient"]):std::string{}});}}
  auto timeline=cineforge::compile_movie(m);
+ std::vector<cineforge::ShotIR> shots;
+ if(doc.has("shots")){if(doc["shots"].get_type()!=Variant::ARRAY)return out;Array list=doc["shots"];if(list.size()>10000)return out;for(int i=0;i<list.size();++i){if(list[i].get_type()!=Variant::DICTIONARY)return out;Dictionary q=list[i];shots.push_back({number(q["begin"]),number(q["end"]),str(q["kind"]),q.has("actor")?str(q["actor"]):std::string{},q.has("blend")?number(q["blend"]):0u});}}
+ if(!doc.has("shots")){
+ std::vector<cineforge::DialogueCue> cues;
+ if(doc.has("dialogue")){if(doc["dialogue"].get_type()!=Variant::ARRAY)return out;Array list=doc["dialogue"];if(list.size()>10000)return out;for(int i=0;i<list.size();++i){if(list[i].get_type()!=Variant::DICTIONARY)return out;Dictionary q=list[i];cues.push_back({number(q["begin"]),number(q["end"]),str(q["actor"])});}}
+ shots=cineforge::plan_shots(m,cues);
+ }
+ cineforge::direct_shots(timeline,shots);
+ if(!doc.has("shots")){
+ auto scenery=cineforge::generate_world(42,32,8.0);
+ for(auto& frame:timeline)frame.camera=cineforge::compose_camera(frame.camera,frame.target,scenery);
+ }
  auto object_frames=cineforge::compile_objects(timeline,objects,events);
  size_t tick=0;
  for(auto& f:timeline){Dictionary d;Array samples;for(auto& a:f.actors){Dictionary x;x["id"]=String(a.id.c_str());x["position"]=Vector3(a.position.x,a.position.y,a.position.z);x["gait"]=a.gait;x["yaw"]=a.yaw;x["wave"]=a.wave;samples.append(x);}d["actors"]=samples;Array props;for(auto& o:object_frames[tick++]){Dictionary p;p["id"]=String(o.id.c_str());p["owner"]=String(o.owner.c_str());p["position"]=Vector3(o.position.x,o.position.y,o.position.z);props.append(p);}d["objects"]=props;d["camera"]=Vector3(f.camera.x,f.camera.y,f.camera.z);d["target"]=Vector3(f.target.x,f.target.y,f.target.z);out.append(d);}

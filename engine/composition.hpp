@@ -1,0 +1,34 @@
+#pragma once
+#include "shots.hpp"
+#include "world.hpp"
+#include <limits>
+namespace cineforge {
+inline double distance_squared(Vec3 a,Vec3 b){return (a.x-b.x)*(a.x-b.x)+(a.y-b.y)*(a.y-b.y)+(a.z-b.z)*(a.z-b.z);}
+inline double segment_distance_squared(Vec3 a,Vec3 b,Vec3 p){
+ Vec3 d{b.x-a.x,b.y-a.y,b.z-a.z};
+ double n=distance_squared(a,b);
+ double u=n>0?std::clamp(((p.x-a.x)*d.x+(p.y-a.y)*d.y+(p.z-a.z)*d.z)/n,0.0,1.0):0;
+ return distance_squared({a.x+u*d.x,a.y+u*d.y,a.z+u*d.z},p);
+}
+inline double obstruction_score(Vec3 camera,Vec3 target,const std::vector<Prop>& props){
+ double score=0;
+ for(auto& p:props){
+ double radius=p.scale*(p.kind==PropKind::tree?0.9:0.6);
+ Vec3 center{p.position.x,p.position.y+(p.kind==PropKind::tree?1.1:0.35)*p.scale,p.position.z};
+ if(segment_distance_squared(camera,target,center)<radius*radius)score+=10;
+ if(distance_squared(camera,center)<(radius+0.3)*(radius+0.3))score+=100;
+ }
+ return score;
+}
+inline Vec3 compose_camera(Vec3 camera,Vec3 target,const std::vector<Prop>& props){
+ Vec3 best=camera;double score=obstruction_score(camera,target,props);
+ for(double angle:{-0.35,0.35,-0.7,0.7}){
+ double x=camera.x-target.x,z=camera.z-target.z;
+ Vec3 candidate{target.x+x*std::cos(angle)+z*std::sin(angle),camera.y,target.z+z*std::cos(angle)-x*std::sin(angle)};
+ if((candidate.z-target.z)*(camera.z-target.z)<0)continue;
+ double cost=obstruction_score(candidate,target,props)+std::abs(angle);
+ if(cost<score){score=cost;best=candidate;}
+ }
+ return best;
+}
+}
