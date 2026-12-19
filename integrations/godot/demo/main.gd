@@ -79,10 +79,15 @@ func _process(_delta):
 	var f: Dictionary = frames[index]
 	camera.position = f.camera
 	camera.look_at(f.target)
-	for j in 2:
-		var gait: float = f.gait_a if j == 0 else f.gait_b
+	for j in actors.size():
+		var sample: Dictionary = f.actors[j]
+		actors[j].position = sample.position
+		actors[j].rotation.y = sample.yaw
+		var gait: float = sample.gait
 		for i in rigs[j].size():
 			rigs[j][i].rotation.x = gait * (1 if i % 2 == 0 else -1)
+		if rigs[j].size() > 0:
+			rigs[j][0].rotation.x -= float(sample.wave)
 	index += 1
 	if index >= frames.size():
 		get_tree().quit()
