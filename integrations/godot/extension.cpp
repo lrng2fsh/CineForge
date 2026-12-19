@@ -1,4 +1,6 @@
 #include "core.hpp"
+#include "assets.hpp"
+#include <godot_cpp/variant/color.hpp>
 #include "world.hpp"
 #include "choreography.hpp"
 #include "movie_ir.hpp"
@@ -21,6 +23,7 @@ class CineForgeBridge : public RefCounted {
  GDCLASS(CineForgeBridge, RefCounted)
 protected:
  static void _bind_methods(){
+ ClassDB::bind_method(D_METHOD("character_asset","recipe"), &CineForgeBridge::character_asset);
  ClassDB::bind_method(D_METHOD("compile_scene","document"), &CineForgeBridge::compile_scene);
  ClassDB::bind_method(D_METHOD("encounter","separation","gap","seconds","fps"), &CineForgeBridge::encounter);
  ClassDB::bind_method(D_METHOD("generate_world","seed","count","extent"), &CineForgeBridge::generate_world);
@@ -28,6 +31,16 @@ protected:
  ClassDB::bind_method(D_METHOD("walk","start","end","seconds","fps"), &CineForgeBridge::walk);
  }
 public:
+ Array character_asset(Dictionary recipe){
+ Array out;
+ try{
+ cineforge::CharacterRecipe r;
+ auto color=[&](const char* key,cineforge::Color fallback){if(!recipe.has(key))return fallback;Variant v=recipe[key];if(v.get_type()!=Variant::ARRAY)throw std::invalid_argument("color");Array a=v;if(a.size()!=3)throw std::invalid_argument("color");for(int i=0;i<3;++i)if(a[i].get_type()!=Variant::INT&&a[i].get_type()!=Variant::FLOAT)throw std::invalid_argument("color");return cineforge::Color{double(a[0]),double(a[1]),double(a[2])};};
+ r.skin=color("skin",r.skin);r.shirt=color("shirt",r.shirt);r.pants=color("pants",r.pants);r.hair=color("hair",r.hair);
+ if(recipe.has("build"))r.build=double(recipe["build"]);
+ for(auto& p:cineforge::character_asset(r)){Dictionary d;d["role"]=String(p.role.c_str());d["center"]=Vector3(p.geometry.center.x,p.geometry.center.y,p.geometry.center.z);d["size"]=Vector3(p.geometry.size.x,p.geometry.size.y,p.geometry.size.z);d["color"]=Color(p.color.r,p.color.g,p.color.b);out.append(d);}
+ }catch(const std::invalid_argument&){}return out;
+ }
  Array compile_scene(Dictionary doc){
  Array out;
  try {
