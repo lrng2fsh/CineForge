@@ -14,6 +14,9 @@ $positions=@{}
 $objectPositions=@{}
 $location=$null
 foreach($scene in $doc.scenes){
+ if($doc.appearances){
+  $scene | Add-Member -NotePropertyName appearances -NotePropertyValue $doc.appearances -Force
+ }
  if(!$scene.location -or $scene.location -ne $location){$positions=@{};$objectPositions=@{}}
  foreach($actor in $scene.actors){
   if($positions.ContainsKey($actor.id)){$actor.start=$positions[$actor.id]}
