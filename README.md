@@ -1,5 +1,5 @@
 # CineForge
-Autonomous procedural cinematic engine. C++20 core, optional LLM director, planned Godot adapter. No generative video models.
+Autonomous procedural cinematic engine. C++20 core, optional LLM director, Godot adapter. No generative video models.
 
 ## Build
 ```sh
@@ -9,3 +9,7 @@ ctest --test-dir build --output-on-failure
 ./build/cineforge
 ```
 The initial CLI emits a deterministic procedural motion timeline, not a rendered movie.
+
+## Windows Godot rendering
+
+See [Windows setup](docs/WINDOWS.md) for separate native build and movie rendering commands, including optional MP4 export.

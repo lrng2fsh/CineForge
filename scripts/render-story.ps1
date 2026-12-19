@@ -53,6 +53,7 @@ function Run([string]$exe,[string[]]$argv){
 }
 try {
  $i=0
+ $built=$false
  foreach($scene in $doc.scenes){
   if($scene.fps -ne 30){throw "Renderer currently requires 30 fps"}
   $json=$scene | ConvertTo-Json -Depth 100
@@ -63,6 +64,10 @@ try {
   if($cacheAllowed -and !$hasAudio -and (Test-Path $cached) -and (Get-Item $cached).Length -gt 0){
    Copy-Item $cached $clip -Force
   } else {
+   if (!$built) {
+    & (Join-Path $PSScriptRoot "build-windows.ps1")
+    $built=$true
+   }
    [IO.File]::WriteAllText($movie,$json,$utf8)
    & (Join-Path $PSScriptRoot "render-windows.ps1") -Godot $Godot
    Run "ffmpeg" @("-y","-i",(Join-Path $root "build/cineforge-demo.avi"),"-c:v","libx264","-pix_fmt","yuv420p","-c:a","aac","-ar","48000",$clip)

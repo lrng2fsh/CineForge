@@ -2,3 +2,4 @@ build/
 .godot/
 *.avi
 *.mp4
+/integrations/godot/demo/bin/

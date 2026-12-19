@@ -20,3 +20,40 @@ jobs:
         run: |
           cp examples/navigation.json integrations/godot/demo/movie.json
           timeout 60 ./Godot_v4.3-stable_linux.x86_64 --headless --path integrations/godot/demo --fixed-fps 30
+  windows-msvc:
+    name: Windows Godot (${{ matrix.configuration }})
+    runs-on: windows-2022
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration: [Release, Debug]
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and stage extension
+        run: ./scripts/build-windows.ps1 -Configuration "${{ matrix.configuration }}" -Jobs 2
+      - name: Download Godot 4.3
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP "godot.zip"
+          $dir = Join-Path $env:RUNNER_TEMP "godot"
+          Invoke-WebRequest -Uri "https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_win64.exe.zip" -OutFile $zip
+          Expand-Archive -LiteralPath $zip -DestinationPath $dir -Force
+          $godot = Get-ChildItem $dir -Recurse -Filter "Godot_v4.3-stable_win64_console.exe" | Select-Object -First 1
+          if (!$godot) { throw "Godot console executable missing" }
+          "GODOT_EXE=$($godot.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Load extension and run demo
+        timeout-minutes: 5
+        run: |
+          & $env:GODOT_EXE --headless --path integrations/godot/demo --editor --import
+          if ($LASTEXITCODE -ne 0) { throw "Godot import failed: $LASTEXITCODE" }
+          & $env:GODOT_EXE --headless --path integrations/godot/demo --fixed-fps 30
+          if ($LASTEXITCODE -ne 0) { throw "Godot demo failed: $LASTEXITCODE" }
+      - name: Smoke test navigation scene
+        timeout-minutes: 5
+        run: |
+          Copy-Item examples/navigation.json integrations/godot/demo/movie.json -Force
+          & $env:GODOT_EXE --headless --path integrations/godot/demo --fixed-fps 30
+          if ($LASTEXITCODE -ne 0) { throw "Godot navigation demo failed: $LASTEXITCODE" }
