@@ -5,6 +5,7 @@ var scene_objects: Dictionary = {}
 var camera := Camera3D.new()
 var frames: Array
 var index := 0
+var dialogue = preload("res://dialogue.gd").new()
 func box(parent: Node3D, size: Vector3, center: Vector3, color: Color) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
@@ -56,6 +57,11 @@ func _ready():
 			else:
 				box(actor,b.size,b.center,color)
 		rigs.append(limbs)
+	add_child(dialogue)
+	if not dialogue.configure(doc, actors, frames[0].actors):
+		frames.clear()
+		get_tree().quit(6)
+		return
 	for o in frames[0].objects:
 		var mesh := box(self,Vector3(0.3,0.3,0.3),o.position,Color.GOLD)
 		scene_objects[o.id] = mesh
@@ -95,6 +101,7 @@ func _process(_delta):
 	for o in f.objects:
 		var mesh: Node3D = scene_objects[o.id]
 		mesh.position = o.position
+	dialogue.advance(index)
 	index += 1
 	if index >= frames.size():
 		get_tree().quit()
