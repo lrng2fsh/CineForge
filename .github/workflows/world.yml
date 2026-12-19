@@ -7,3 +7,5 @@ jobs:
       - uses: actions/checkout@v4
       - run: c++ -std=c++20 -Wall -Wextra -Iengine tests/world_tests.cpp -o world_tests
       - run: ./world_tests
+      - run: c++ -std=c++20 -Wall -Wextra -Iengine tests/choreography_tests.cpp -o choreography_tests
+      - run: ./choreography_tests
