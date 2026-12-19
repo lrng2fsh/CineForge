@@ -1,0 +1,2 @@
+# Procedural world milestone
+First native slice: seeded tree and rock placement, bounded world extent, central movement corridor, deterministic PRNG mapping. No imported assets. Next: expose props through GDExtension, create style-specific geometry, add spatial collision checks, terrain and multi-actor choreography. The corridor is a prototype constraint, not a general navigation system. Tests cover reproducibility and bounds; visual output not yet verified.
