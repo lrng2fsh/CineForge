@@ -2,6 +2,7 @@
 #include "assets.hpp"
 #include "layout.hpp"
 #include "navigation.hpp"
+#include "stage.hpp"
 #include <godot_cpp/variant/color.hpp>
 #include "world.hpp"
 #include "choreography.hpp"
@@ -23,8 +24,30 @@
 using namespace godot;
 class CineForgeBridge : public RefCounted {
  GDCLASS(CineForgeBridge, RefCounted)
+ static cineforge::WorldRecipe read_world(Dictionary recipe){
+  cineforge::WorldRecipe r;
+  auto name=[&](const char* key,std::string fallback){
+   if(!recipe.has(key))return fallback;
+   if(recipe[key].get_type()!=Variant::STRING)throw std::invalid_argument("world string");
+   String value=recipe[key];return std::string(value.utf8().get_data());
+  };
+  r.biome=name("biome",r.biome);r.time=name("time",r.time);
+  if(recipe.has("seed")){
+   Variant v=recipe["seed"];
+   if(v.get_type()!=Variant::INT&&v.get_type()!=Variant::FLOAT)throw std::invalid_argument("world seed");
+   double seed=v;
+   if(!std::isfinite(seed)||seed<0||seed>4294967295.0||std::floor(seed)!=seed)throw std::invalid_argument("world seed");
+   r.seed=static_cast<std::uint32_t>(seed);
+  }
+  if(recipe.has("fog")){
+   if(recipe["fog"].get_type()!=Variant::BOOL)throw std::invalid_argument("world fog");
+   r.fog=bool(recipe["fog"]);
+  }
+  cineforge::validate_world(r);return r;
+ }
 protected:
  static void _bind_methods(){
+ ClassDB::bind_method(D_METHOD("stage_geometry","recipe"), &CineForgeBridge::stage_geometry);
  ClassDB::bind_method(D_METHOD("layout_set","requests","seed","extent"), &CineForgeBridge::layout_set);
  ClassDB::bind_method(D_METHOD("prop_asset","kind","scale","color"), &CineForgeBridge::prop_asset);
  ClassDB::bind_method(D_METHOD("character_asset","recipe"), &CineForgeBridge::character_asset);
@@ -35,6 +58,20 @@ protected:
  ClassDB::bind_method(D_METHOD("walk","start","end","seconds","fps"), &CineForgeBridge::walk);
  }
 public:
+ Dictionary stage_geometry(Dictionary recipe){
+  Dictionary out;
+  try{
+   auto r=read_world(recipe);auto stage=cineforge::generate_stage(r);
+   auto vec=[](cineforge::Vec3 p){return Vector3(p.x,p.y,p.z);};
+   auto rgb=[](cineforge::Color c){return Color(c.r,c.g,c.b);};
+   Array parts,props,lights;
+   for(auto& p:stage.parts){Dictionary d;d["position"]=vec(p.geometry.center);d["size"]=vec(p.geometry.size);d["color"]=rgb(p.color);d["surface"]=String(p.surface.c_str());parts.append(d);}
+   for(auto& p:stage.props){Dictionary d;d["kind"]=p.kind==cineforge::PropKind::tree?0:1;d["position"]=vec(p.position);d["scale"]=p.scale;props.append(d);}
+   for(auto& l:stage.lights){Dictionary d;d["position"]=vec(l.position);d["color"]=rgb(l.color);d["energy"]=l.energy;d["range"]=l.range;lights.append(d);}
+   out["parts"]=parts;out["props"]=props;out["lights"]=lights;out["biome"]=String(r.biome.c_str());out["time"]=String(r.time.c_str());out["fog"]=r.fog;
+  }catch(const std::invalid_argument&){}
+  return out;
+ }
  Array layout_set(Array requests,int64_t seed,double extent){
  Array out;
  if(requests.size()>128||seed<0||seed>4294967295LL)return out;
@@ -64,6 +101,9 @@ public:
  auto number=[](Variant v)->unsigned { if(v.get_type()!=Variant::INT && v.get_type()!=Variant::FLOAT)throw std::invalid_argument("number"); double n=v; if(!std::isfinite(n)||n<0||n>100000||std::floor(n)!=n)throw std::invalid_argument("integer");return static_cast<unsigned>(n);};
  auto vec=[](Variant v)->cineforge::Vec3 {if(v.get_type()!=Variant::ARRAY)throw std::invalid_argument("vector");Array a=v;if(a.size()!=3)throw std::invalid_argument("vector");for(int i=0;i<3;++i)if(a[i].get_type()!=Variant::INT&&a[i].get_type()!=Variant::FLOAT)throw std::invalid_argument("coordinate");return {double(a[0]),double(a[1]),double(a[2])};};
  auto str=[](Variant v)->std::string {if(v.get_type()!=Variant::STRING)throw std::invalid_argument("string");String s=v;return s.utf8().get_data();};
+ cineforge::WorldRecipe world;
+ if(doc.has("world")){if(doc["world"].get_type()!=Variant::DICTIONARY)return out;Dictionary recipe=doc["world"];world=read_world(recipe);}
+ auto stage=cineforge::generate_stage(world);
  cineforge::MovieIR m; m.version=number(doc["version"]);m.fps=number(doc["fps"]);m.ticks=number(doc["ticks"]);
  if(doc["actors"].get_type()!=Variant::ARRAY||doc["actions"].get_type()!=Variant::ARRAY)return out;
  Array actors=doc["actors"],actions=doc["actions"];if(actors.size()>64||actions.size()>10000||m.ticks>18000)return out;
@@ -79,8 +119,7 @@ public:
   if(enabled.get_type()!=Variant::BOOL)throw std::invalid_argument("navigation flag");
   if(bool(enabled)){
    if(doc.has("layout"))throw std::invalid_argument("resolve layout before navigation");
-   std::vector<cineforge::NavObstacle> obstacles;
-   for(auto& p:cineforge::generate_world(42,32,8.0))obstacles.push_back(cineforge::scenery_obstacle(p));
+   std::vector<cineforge::NavObstacle> obstacles=stage.obstacles;
    if(doc.has("set_assets")){
     Variant v=doc["set_assets"];if(v.get_type()!=Variant::ARRAY)throw std::invalid_argument("set assets");
     Array items=v;if(items.size()>224)throw std::invalid_argument("set asset limit");
@@ -108,8 +147,7 @@ public:
  }
  cineforge::direct_shots(timeline,shots);
  if(!doc.has("shots")){
- auto scenery=cineforge::generate_world(42,32,8.0);
- for(auto& frame:timeline)frame.camera=cineforge::compose_camera(frame.camera,frame.target,scenery);
+ for(auto& frame:timeline)frame.camera=cineforge::compose_camera(frame.camera,frame.target,stage.props);
  }
  auto object_frames=cineforge::compile_objects(timeline,objects,events);
  size_t tick=0;

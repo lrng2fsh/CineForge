@@ -1,7 +1,7 @@
 #pragma once
 #include "assets.hpp"
 #include "capabilities.hpp"
-#include "navigation.hpp"
+#include "stage.hpp"
 #include "director.hpp"
 #include <map>
 #include <string_view>
@@ -9,6 +9,8 @@
 namespace cineforge {
 struct TextScene {
  MovieIR movie;
+ std::string location="forest";
+ WorldRecipe world;
  std::vector<ActionIR> actions;
  struct Line { DialogueCue cue; std::string text; };
  std::vector<Line> dialogue;

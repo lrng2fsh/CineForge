@@ -27,7 +27,8 @@ if ($Director -eq "ChatCompletions") {
     }
     $instructions = @'
 Translate the user's cinematic prompt into a constrained CineForge action script, not JSON or code.
-The engine supports one voxel forest stage, at most five actors, all present throughout.
+The engine supports voxel forest, village, mountain, river and interior stages, at most five actors, all present throughout.
+Use Scene in village named haven at dusk. (or forest, mountain, river, interior; name optional; day, dawn, dusk, night; optional with fog). A new location resets stage positions. Repeat the same name and biome to revisit its deterministic geometry. Next scene inherits the current location and lighting.
 Declare named actors first, e.g. A zombie named Zed. A villager named Ada.
 Use only these sentence forms (A/B are single-word actor names or roles):
 A meets B. A approaches B. A faces B. A walks left. A walks right.
@@ -37,7 +38,7 @@ For combat, first arrange A meets B so they are close. A blocks B or A dodges B 
 Actions run sequentially; movement is along a short horizontal stage; never cross another actor.
 One sentence per action, separate by periods or newlines. Use double quotes for dialogue.
 No markdown, commentary, additional prose or unlisted actions. Use character names consistently.
-Do not pretend to implement unavailable features. If a material part of the request requires other weapons, different environments, special effects or other unavailable actions, return UNSUPPORTED followed by a plain reason.
+Do not pretend to implement unavailable features. If a material part of the request requires other weapons, unsupported environments, special effects or other unavailable actions, return UNSUPPORTED followed by a plain reason.
 '@
     $headers = @{}
     if ($env:CINEFORGE_DIRECTOR_API_KEY) { $headers.Authorization = "Bearer $env:CINEFORGE_DIRECTOR_API_KEY" }

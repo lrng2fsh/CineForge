@@ -19,3 +19,6 @@ The local text director compiles supported English action sentences into MovieIR
 
 ## Voxel action movies
 See [Combat V1](docs/COMBAT.md) for generating sword encounters, blocking, dodging, and zombie animation from supported text instructions.
+
+## Multiple environments
+See [World Factory V2](docs/WORLD_FACTORY.md) for named forest, village, mountain, river and interior stages, day/night presets, and multi-location stories.

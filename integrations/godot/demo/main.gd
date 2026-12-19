@@ -29,6 +29,14 @@ func _ready():
 	if not doc is Dictionary:
 		get_tree().quit(5)
 		return
+	var recipe_doc = doc.get("world", {})
+	if not recipe_doc is Dictionary:
+		get_tree().quit(3)
+		return
+	var stage: Dictionary = bridge.stage_geometry(recipe_doc)
+	if stage.is_empty():
+		get_tree().quit(3)
+		return
 	var set_items: Array = doc.get("set_assets", []).duplicate()
 	if doc.has("layout"):
 		var layout: Dictionary = doc.layout
@@ -88,16 +96,12 @@ func _ready():
 	for o in frames[0].objects:
 		var mesh := box(self,Vector3(0.3,0.3,0.3),o.position,Color(0.88,0.66,0.28),"wood")
 		scene_objects[o.id] = mesh
-	var props: Array = bridge.generate_world(42, 32, 8.0)
-	if props.size() != 32 or props != bridge.generate_world(42, 32, 8.0):
-		get_tree().quit(3)
-		return
-	box(self,Vector3(64,0.2,64),Vector3(0,-0.1,0),Color(0.49,0.66,0.31),"grass")
-	for p in props:
-		if abs(p.position.z) < 2.0 or abs(p.position.x) > 8.0 or abs(p.position.z) > 8.0:
-			get_tree().quit(4)
-			return
+	for part in stage.parts:
+		box(self, part.size, part.position, part.color, part.surface)
+	for p in stage.props:
 		add_prop(p)
+	for light in stage.lights:
+		visuals.add_torch_light(self, light, stage.time, stage.biome == "interior")
 	for item in set_items:
 		var pos: Array = item.get("position", [0,0,0])
 		var rgb: Array = item.get("color", [0.5,0.4,0.3])
@@ -120,7 +124,7 @@ func _ready():
 	camera.position = Vector3(6,5,9)
 	camera.look_at(Vector3(1.5,0.9,0))
 	camera.current = true
-	visuals.add_lighting(self)
+	visuals.add_lighting(self, stage.time, stage.biome == "interior", stage.fog)
 func _process(_delta):
 	if frames.is_empty():
 		return

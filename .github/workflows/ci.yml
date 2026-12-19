@@ -32,3 +32,12 @@ jobs:
           $hero = $story.scenes[1].actors | Where-Object id -eq hero
           if (!$hero.sword) { throw "Expected persistent sword" }
           if ("dodge" -notin $story.scenes[1].actions.kind) { throw "Expected dodge" }
+      - name: Windows location planner smoke
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          & .\scripts\generate-windows.ps1 -Prompt 'Scene in village named haven at dusk. Hero waves. Scene in river at dawn with fog. Hero walks right. Scene in village named haven at day. Hero waits.' -Duration 9 -PlanOnly
+          $story = Get-Content -Raw build/director/story.json | ConvertFrom-Json
+          if ($story.scenes.Count -ne 3) { throw "Expected three worlds" }
+          if ($story.scenes[0].world.seed -ne $story.scenes[2].world.seed) { throw "Location seed did not persist" }
+          if (!$story.scenes[1].world.fog) { throw "Expected fog" }

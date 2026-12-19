@@ -28,6 +28,10 @@ func pattern(surface: String) -> Image:
 					shade = 0.86 + float(n) / 125.0
 					if x == 0 or y == 0:
 						shade *= 0.86
+				"sand":
+					shade = 0.82 + float(n) / 100.0
+				"water":
+					shade = 0.85 + float((x + y * 2) % 5) / 45.0
 				"skin":
 					shade = 0.93 + float(n) / 250.0
 			img.set_pixel(x, y, Color(shade, shade, shade))
@@ -40,12 +44,16 @@ func material(color: Color, surface: String = "solid") -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
 	mat.roughness = 1.0
-	if surface != "solid":
+	if surface == "flame":
+		mat.emission_enabled = true
+		mat.emission = color
+		mat.emission_energy_multiplier = 1.0
+	elif surface != "solid":
 		if not textures.has(surface):
 			textures[surface] = ImageTexture.create_from_image(pattern(surface))
 		mat.albedo_texture = textures[surface]
 		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		if surface == "grass":
+		if surface in ["grass", "water", "sand"]:
 			mat.uv1_scale = Vector3(16, 16, 16)
 	materials[key] = mat
 	return mat
@@ -79,7 +87,7 @@ func add_face(actor: Node3D, head: Dictionary) -> Node3D:
 	actor.set_meta("mouth_anchor", face.position + Vector3(0, -size.y * 0.22, 0))
 	return face
 
-func add_lighting(parent: Node3D) -> WorldEnvironment:
+func add_lighting(parent: Node3D, time: String = "day", indoor: bool = false, fog: bool = false) -> WorldEnvironment:
 	var world := WorldEnvironment.new()
 	var env := Environment.new()
 	var sky := Sky.new()
@@ -95,6 +103,32 @@ func add_lighting(parent: Node3D) -> WorldEnvironment:
 	env.ambient_light_color = Color(0.73, 0.82, 0.96)
 	env.ambient_light_energy = 0.72
 	env.ambient_light_sky_contribution = 0.0
+	match time:
+		"dawn":
+			sky_mat.sky_top_color = Color(0.25, 0.44, 0.66)
+			sky_mat.sky_horizon_color = Color(0.98, 0.68, 0.54)
+			env.ambient_light_color = Color(0.81, 0.78, 0.90)
+			env.ambient_light_energy = 0.58
+		"dusk":
+			sky_mat.sky_top_color = Color(0.22, 0.24, 0.48)
+			sky_mat.sky_horizon_color = Color(0.99, 0.55, 0.30)
+			env.ambient_light_color = Color(0.76, 0.73, 0.94)
+			env.ambient_light_energy = 0.52
+		"night":
+			sky_mat.sky_top_color = Color(0.025, 0.045, 0.12)
+			sky_mat.sky_horizon_color = Color(0.10, 0.15, 0.26)
+			env.ambient_light_color = Color(0.44, 0.58, 0.93)
+			env.ambient_light_energy = 0.42
+	if time != "day":
+		sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
+		sky_mat.ground_bottom_color = sky_mat.sky_top_color
+	if indoor:
+		env.ambient_light_color = Color(0.95, 0.79, 0.59)
+		env.ambient_light_energy = 0.56
+	if fog and not indoor:
+		env.fog_enabled = true
+		env.fog_light_color = sky_mat.sky_horizon_color
+		env.fog_density = 0.018
 	world.environment = env
 	parent.add_child(world)
 	var sun := DirectionalLight3D.new()
@@ -113,4 +147,31 @@ func add_lighting(parent: Node3D) -> WorldEnvironment:
 	fill.light_color = Color(0.66, 0.81, 1.0)
 	fill.light_energy = 0.28
 	fill.shadow_enabled = false
+	match time:
+		"dawn":
+			sun.rotation_degrees = Vector3(-18, -65, 0)
+			sun.light_color = Color(1.0, 0.74, 0.52)
+			sun.light_energy = 0.85
+		"dusk":
+			sun.rotation_degrees = Vector3(-16, 60, 0)
+			sun.light_color = Color(1.0, 0.55, 0.29)
+			sun.light_energy = 0.72
+		"night":
+			sun.rotation_degrees = Vector3(-32, 40, 0)
+			sun.light_color = Color(0.47, 0.63, 1.0)
+			sun.light_energy = 0.35
+			fill.light_energy = 0.15
+	if indoor:
+		sun.light_energy = 0.42
+		sun.light_color = Color(1.0, 0.78, 0.56)
 	return world
+
+func add_torch_light(parent: Node3D, spec: Dictionary, time: String, indoor: bool) -> OmniLight3D:
+	var light := OmniLight3D.new()
+	parent.add_child(light)
+	light.position = spec.position
+	light.light_color = spec.color
+	light.light_energy = float(spec.energy) * (1.0 if indoor or time in ["night", "dusk"] else 0.25)
+	light.omni_range = float(spec.range)
+	light.shadow_enabled = false
+	return light

@@ -25,6 +25,17 @@ jobs:
         run: |
           cp examples/combat.json integrations/godot/demo/movie.json
           timeout 60 ./Godot_v4.3-stable_linux.x86_64 --headless --path integrations/godot/demo --fixed-fps 30
+      - name: Smoke test world locations
+        run: |
+          python3 - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          story = json.loads(Path("examples/world-story.json").read_text())
+          for scene in story["scenes"]:
+              scene["appearances"] = story["appearances"]
+              Path("integrations/godot/demo/movie.json").write_text(json.dumps(scene), encoding="utf-8")
+              subprocess.run(["./Godot_v4.3-stable_linux.x86_64", "--headless", "--path", "integrations/godot/demo", "--fixed-fps", "30"], timeout=60, check=True)
+          PY
   windows-msvc:
     name: Windows Godot (${{ matrix.configuration }})
     runs-on: windows-2022
@@ -70,3 +81,13 @@ jobs:
           Copy-Item examples/combat.json integrations/godot/demo/movie.json -Force
           & $env:GODOT_EXE --headless --path integrations/godot/demo --fixed-fps 30
           if ($LASTEXITCODE -ne 0) { throw "Godot combat demo failed: $LASTEXITCODE" }
+      - name: Smoke test world locations
+        timeout-minutes: 10
+        run: |
+          $story = Get-Content -Raw examples/world-story.json | ConvertFrom-Json
+          foreach($scene in $story.scenes) {
+            $scene | Add-Member -NotePropertyName appearances -NotePropertyValue $story.appearances -Force
+            $scene | ConvertTo-Json -Depth 100 | Set-Content -Encoding utf8 integrations/godot/demo/movie.json
+            & $env:GODOT_EXE --headless --path integrations/godot/demo --fixed-fps 30
+            if ($LASTEXITCODE -ne 0) { throw "Godot world demo failed: $LASTEXITCODE" }
+          }

@@ -78,5 +78,17 @@ func _run():
 		push_error("Combat pose reset failed")
 		quit(10)
 		return
+	var night_stage := Node3D.new()
+	root.add_child(night_stage)
+	var night: WorldEnvironment = style.add_lighting(night_stage, "night", false, true)
+	if not night.environment.fog_enabled or night_stage.get_node("Sun").light_energy >= stage.get_node("Sun").light_energy:
+		push_error("Night/fog lighting failed")
+		quit(11)
+		return
+	var torch: OmniLight3D = style.add_torch_light(night_stage, {"position": Vector3(0,1.6,0), "color": Color.ORANGE, "energy": 1.6, "range": 5.0}, "night", false)
+	if torch.light_energy < 1.0 or not style.material(Color.ORANGE, "flame").emission_enabled:
+		push_error("Torch presentation failed")
+		quit(12)
+		return
 	print("CineForge visual smoke passed")
 	quit()

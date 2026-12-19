@@ -38,7 +38,8 @@ std::string actor_id(std::string raw){
 }
 struct Beat { std::string actor,verb,target,line; };
 struct Cast { std::string id,role; };
-struct Parsed { std::vector<Cast> cast; std::vector<std::vector<Beat>> scenes{1}; };
+struct SceneBeats { std::vector<Beat> beats; std::string location="forest"; WorldRecipe world; };
+struct Parsed { std::vector<Cast> cast; std::vector<SceneBeats> scenes{1}; };
 Parsed parse(std::string_view prompt){
  Parsed p;
  auto declare=[&](std::string id,std::string role){
@@ -46,15 +47,32 @@ Parsed parse(std::string_view prompt){
   if(p.cast.size()>=5)throw std::invalid_argument("local director supports at most five actors");
   p.cast.push_back({id,role.empty()?id:role});
  };
+ std::map<std::string,std::string> locations{{"forest","forest"}};
  auto reference=[&](std::string s){auto id=actor_id(s);declare(id,{});return id;};
  for(auto& original:clauses(prompt)){
   auto s=lower(original);
   if(s=="next scene"){
-   if(p.scenes.back().empty())throw std::invalid_argument("empty scene");
-   p.scenes.emplace_back();continue;
+   if(p.scenes.back().beats.empty())throw std::invalid_argument("empty scene");
+   auto prior=p.scenes.back();prior.beats.clear();p.scenes.push_back(std::move(prior));continue;
+  }
+  if(s.starts_with("scene in ")){
+   std::istringstream input(s.substr(9));std::string biome,id,term,time="day";
+   if(!(input>>biome))throw std::invalid_argument("scene needs a biome");
+   id=biome;bool fog=false;
+   if(input>>term){
+    if(term=="named"){if(!(input>>id))throw std::invalid_argument("location name required");id=actor_id(id);if(!(input>>term))term.clear();}
+    if(term=="at"){if(!(input>>time))throw std::invalid_argument("time required");if(!(input>>term))term.clear();}
+    if(term=="with"){std::string word;if(!(input>>word)||word!="fog")throw std::invalid_argument("expected with fog");fog=true;if(!(input>>term))term.clear();}
+    if(!term.empty())throw std::invalid_argument("unexpected scene option");
+   }
+   WorldRecipe world{biome,location_seed(id),time,fog};validate_world(world);
+   auto [it,new_id]=locations.emplace(id,biome);
+   if(!new_id&&it->second!=biome)throw std::invalid_argument("location biome cannot change: "+id);
+   if(!p.scenes.back().beats.empty())p.scenes.emplace_back();
+   p.scenes.back().location=id;p.scenes.back().world=world;continue;
   }
   if(auto named=s.find(" named ");named!=std::string::npos&&s.find('"')==std::string::npos){
-   if(p.scenes.size()!=1||!p.scenes[0].empty())throw std::invalid_argument("declare named actors before the first action");
+   if(p.scenes.size()!=1||!p.scenes[0].beats.empty())throw std::invalid_argument("declare named actors before the first action");
    auto role=actor_id(s.substr(0,named)),id=actor_id(s.substr(named+7));
    declare(id,role);continue;
   }
@@ -81,9 +99,9 @@ Parsed parse(std::string_view prompt){
    recognized=true;break;
   }
   if(!recognized)throw std::invalid_argument("unsupported clause: "+original);
-  p.scenes.back().push_back(std::move(b));
+  p.scenes.back().beats.push_back(std::move(b));
  }
- if(p.scenes.back().empty())throw std::invalid_argument("story needs an action in every scene");
+ if(p.scenes.back().beats.empty())throw std::invalid_argument("story needs an action in every scene");
  return p;
 }
 CharacterRecipe appearance(const Cast& a,size_t i){
@@ -111,7 +129,7 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
  if(prompt.empty()||prompt.size()>16000||duration_seconds<2||duration_seconds>300)throw std::invalid_argument("prompt/duration bounds (2-300 seconds)");
  auto p=parse(prompt);
  unsigned count=0;
- for(auto& s:p.scenes)count+=static_cast<unsigned>(s.size());
+ for(auto& s:p.scenes)count+=static_cast<unsigned>(s.beats.size());
  unsigned total=duration_seconds*30;
  if(total<30*count+static_cast<unsigned>(p.scenes.size()))throw std::invalid_argument("allow at least one second per action plus scene boundaries");
  unsigned available=total-static_cast<unsigned>(p.scenes.size()),remaining=available,beats_left=count;
@@ -125,11 +143,18 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
   story.appearances[a.id]=appearance(a,i);
   yaws[a.id]=0;swords[a.id]=false;
  }
- std::vector<NavObstacle> obstacles;
- for(auto& prop:generate_world(42,32,8.0))obstacles.push_back(scenery_obstacle(prop));
- Navigator nav(std::move(obstacles));
- for(auto& beats:p.scenes){
-  TextScene scene;
+ std::string previous;
+ for(auto& spec:p.scenes){
+  TextScene scene;scene.location=spec.location;scene.world=spec.world;
+  if(!previous.empty()&&previous!=spec.location){
+   for(size_t i=0;i<p.cast.size();++i){
+    positions[p.cast[i].id]={(double(i)-double(p.cast.size()-1)/2.0)*2.0,0,0};
+    yaws[p.cast[i].id]=0;
+   }
+  }
+  previous=spec.location;
+  Navigator nav(generate_stage(spec.world).obstacles);
+  auto& beats=spec.beats;
   for(auto& a:p.cast)scene.movie.actors.push_back({a.id,positions.at(a.id),swords.at(a.id),a.role=="zombie"});
   auto registry=default_capabilities();
   unsigned cursor=0;
@@ -203,7 +228,7 @@ std::string story_json(const TextStory& story){
  o<<"\n  },\n  \"scenes\": [";
  for(size_t i=0;i<story.scenes.size();++i){
   auto& s=story.scenes[i];if(i)o<<',';
-  o<<"\n    {\"id\":\"scene-"<<i+1<<"\",\"location\":\"forest\",\"version\":1,\"fps\":30,\"ticks\":"<<s.movie.ticks<<",\"navigation\":true,\"dialogue_mode\":\"bubbles\",\"actors\":[";
+  o<<"\n    {\"id\":\"scene-"<<i+1<<"\",\"location\":"<<quote(s.location)<<",\"world\":{\"biome\":"<<quote(s.world.biome)<<",\"seed\":"<<s.world.seed<<",\"time\":"<<quote(s.world.time)<<",\"fog\":"<<(s.world.fog?"true":"false")<<"},\"version\":1,\"fps\":30,\"ticks\":"<<s.movie.ticks<<",\"navigation\":true,\"dialogue_mode\":\"bubbles\",\"actors\":[";
   for(size_t j=0;j<s.movie.actors.size();++j){auto& a=s.movie.actors[j];if(j)o<<',';o<<"{\"id\":"<<quote(a.id)<<",\"start\":";vec(o,a.start);if(a.sword)o<<",\"sword\":true";if(a.zombie)o<<",\"zombie\":true";o<<'}';}
   o<<"],\"actions\":[";
   for(size_t j=0;j<s.actions.size();++j){auto& a=s.actions[j];if(j)o<<',';o<<"{\"kind\":"<<quote(a.kind)<<",\"actor\":"<<quote(a.actor)<<",\"begin\":"<<a.begin<<",\"end\":"<<a.end<<",\"destination\":";vec(o,a.destination);if(!a.target.empty())o<<",\"target\":"<<quote(a.target);o<<'}';}
