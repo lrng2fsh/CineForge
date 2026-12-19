@@ -28,3 +28,5 @@ jobs:
       - run: ./story_tests
       - run: c++ -std=c++20 -Wall -Wextra -Iengine tests/assets_tests.cpp engine/core.cpp -o assets_tests
       - run: ./assets_tests
+      - run: c++ -std=c++20 -Wall -Wextra -Iengine tests/layout_tests.cpp engine/core.cpp -o layout_tests
+      - run: ./layout_tests
