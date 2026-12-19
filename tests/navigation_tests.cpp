@@ -29,5 +29,12 @@ int main(){
  auto r=asset_footprint(prop_asset("table",1,{1,1,1}));
  assert(r>=0.98&&r<1.0);
  assert(scenery_obstacle({PropKind::tree,{0,0,0},1}).radius>0.84);
+ std::vector<NavObstacle> scene;
+ for(auto& p:generate_world(42,32,8.0))scene.push_back(scenery_obstacle(p));
+ scene.push_back({{0,0,0},asset_footprint(prop_asset("chair",1,{0.45,0.25,0.12}))});
+ Navigator demo(scene);
+ auto demo_path=demo.route({-3,0,0},{3,0,0});
+ assert(demo_path.size()>2);
+ for(size_t i=1;i<demo_path.size();++i)assert(demo.clear(demo_path[i-1],demo_path[i]));
  return 0;
 }
