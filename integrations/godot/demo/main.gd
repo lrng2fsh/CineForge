@@ -30,15 +30,18 @@ func _ready():
 		get_tree().quit(1)
 		return
 	var blocks: Array = bridge.humanoid(1.8)
-	frames = bridge.encounter(6.0, 1.4, 4.0, 30)
-	if blocks.size() != 6 or frames.size() != 121:
+	var doc = JSON.parse_string(FileAccess.get_file_as_string("res://movie.json"))
+	if not doc is Dictionary:
+		get_tree().quit(5)
+		return
+	frames = bridge.compile_scene(doc)
+	if blocks.size() != 6 or frames.is_empty():
 		get_tree().quit(2)
 		return
-	for j in 2:
+	for j in frames[0].actors.size():
 		var actor := Node3D.new()
 		add_child(actor)
 		actors.append(actor)
-		actor.rotation.y = PI/2 if j == 0 else -PI/2
 		var limbs: Array[Node3D] = []
 		for i in blocks.size():
 			var b: Dictionary = blocks[i]
@@ -74,8 +77,6 @@ func _process(_delta):
 	if frames.is_empty():
 		return
 	var f: Dictionary = frames[index]
-	actors[0].position = f.a
-	actors[1].position = f.b
 	camera.position = f.camera
 	camera.look_at(f.target)
 	for j in 2:
