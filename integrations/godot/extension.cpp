@@ -2,6 +2,8 @@
 #include "world.hpp"
 #include "choreography.hpp"
 #include "movie_ir.hpp"
+#include "capabilities.hpp"
+#include "objects.hpp"
 #include <godot_cpp/variant/string.hpp>
 #include <godot_cpp/variant/variant.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
@@ -33,8 +35,16 @@ public:
  if(doc["actors"].get_type()!=Variant::ARRAY||doc["actions"].get_type()!=Variant::ARRAY)return out;
  Array actors=doc["actors"],actions=doc["actions"];if(actors.size()>64||actions.size()>10000||m.ticks>18000)return out;
  for(int i=0;i<actors.size();++i){if(actors[i].get_type()!=Variant::DICTIONARY)return out;Dictionary a=actors[i];m.actors.push_back({str(a["id"]),vec(a["start"])});}
- for(int i=0;i<actions.size();++i){if(actions[i].get_type()!=Variant::DICTIONARY)return out;Dictionary a=actions[i];if(str(a["kind"])!="move")return out;m.moves.push_back({str(a["actor"]),number(a["begin"]),number(a["end"]),vec(a["destination"])});}
- for(auto& f:cineforge::compile_movie(m)){Dictionary d;Array samples;for(auto& a:f.actors){Dictionary x;x["id"]=String(a.id.c_str());x["position"]=Vector3(a.position.x,a.position.y,a.position.z);x["gait"]=a.gait;samples.append(x);}d["actors"]=samples;d["camera"]=Vector3(f.camera.x,f.camera.y,f.camera.z);d["target"]=Vector3(f.target.x,f.target.y,f.target.z);out.append(d);}
+ auto registry=cineforge::default_capabilities();
+ for(int i=0;i<actions.size();++i){if(actions[i].get_type()!=Variant::DICTIONARY)return out;Dictionary a=actions[i];registry.expand({str(a["kind"]),str(a["actor"]),number(a["begin"]),number(a["end"]),vec(a["destination"])},m);}
+ std::vector<cineforge::ObjectIR> objects;
+ std::vector<cineforge::ObjectEvent> events;
+ if(doc.has("objects")){if(doc["objects"].get_type()!=Variant::ARRAY)return out;Array list=doc["objects"];if(list.size()>128)return out;for(int i=0;i<list.size();++i){if(list[i].get_type()!=Variant::DICTIONARY)return out;Dictionary o=list[i];objects.push_back({str(o["id"]),vec(o["position"])});}}
+ if(doc.has("object_events")){if(doc["object_events"].get_type()!=Variant::ARRAY)return out;Array list=doc["object_events"];if(list.size()>10000)return out;for(int i=0;i<list.size();++i){if(list[i].get_type()!=Variant::DICTIONARY)return out;Dictionary e=list[i];events.push_back({number(e["tick"]),str(e["kind"]),str(e["object"]),str(e["actor"]),e.has("recipient")?str(e["recipient"]):std::string{}});}}
+ auto timeline=cineforge::compile_movie(m);
+ auto object_frames=cineforge::compile_objects(timeline,objects,events);
+ size_t tick=0;
+ for(auto& f:timeline){Dictionary d;Array samples;for(auto& a:f.actors){Dictionary x;x["id"]=String(a.id.c_str());x["position"]=Vector3(a.position.x,a.position.y,a.position.z);x["gait"]=a.gait;x["yaw"]=a.yaw;x["wave"]=a.wave;samples.append(x);}d["actors"]=samples;Array props;for(auto& o:object_frames[tick++]){Dictionary p;p["id"]=String(o.id.c_str());p["owner"]=String(o.owner.c_str());p["position"]=Vector3(o.position.x,o.position.y,o.position.z);props.append(p);}d["objects"]=props;d["camera"]=Vector3(f.camera.x,f.camera.y,f.camera.z);d["target"]=Vector3(f.target.x,f.target.y,f.target.z);out.append(d);}
  }catch(const std::invalid_argument&){}return out;
  }
  Array encounter(double separation,double gap,double seconds,int fps){

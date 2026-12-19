@@ -1,0 +1,90 @@
+extends Node
+var lines: Array = []
+var bubbles: Dictionary = {}
+var players: Dictionary = {}
+var fps: int = 30
+var mouths: Dictionary = {}
+var heads: Dictionary = {}
+func configure(doc: Dictionary, actors: Array, samples: Array) -> bool:
+	fps = int(doc.fps)
+	var mode: String = str(doc.get("dialogue_mode", "both"))
+	if not mode in ["both", "audio", "bubbles", "none"]:
+		return false
+	var raw = doc.get("dialogue", [])
+	if not raw is Array:
+		return false
+	for j in actors.size():
+		var id: String = samples[j].id
+		var face := Node3D.new()
+		actors[j].add_child(face)
+		face.position = Vector3(0,1.62,0.24)
+		heads[id] = face
+		var mouth := MeshInstance3D.new()
+		var shape := BoxMesh.new()
+		shape.size = Vector3(0.12,0.06,0.025)
+		mouth.mesh = shape
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.12,0.04,0.04)
+		mouth.material_override = mat
+		face.add_child(mouth)
+		mouth.scale.y = 0.15
+		mouths[id] = mouth
+		var label := Label3D.new()
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.font_size = 48
+		label.pixel_size = 0.004
+		label.outline_size = 12
+		label.position = Vector3(0,2.2,0)
+		label.visible = false
+		actors[j].add_child(label)
+		bubbles[id] = label
+		var player := AudioStreamPlayer3D.new()
+		actors[j].add_child(player)
+		players[id] = player
+	for line in raw:
+		if not line is Dictionary:
+			return false
+		var id: String = str(line.get("actor",""))
+		var begin: int = int(line.get("begin",-1))
+		var end: int = int(line.get("end",-1))
+		if not bubbles.has(id) or begin < 0 or end <= begin or end > int(doc.ticks):
+			return false
+		for previous in lines:
+			if previous.actor == id and begin < previous.end and previous.begin < end:
+				return false
+		var stream: AudioStream = null
+		var path: String = str(line.get("audio",""))
+		if mode in ["both","audio"] and not path.is_empty():
+			if not path.begins_with("res://audio/") or ".." in path:
+				return false
+			stream = load(path) as AudioStream
+			if stream == null:
+				return false
+		lines.append({"actor":id,"begin":begin,"end":end,"text":str(line.get("text","")),"bubble":mode in ["both","bubbles"] and bool(line.get("bubble",true)),"stream":stream,"mouth":mode != "none","expression":str(line.get("expression","neutral")),"amplitudes":line.get("amplitudes",[])})
+	return true
+func advance(tick: int):
+	for id in mouths:
+		mouths[id].scale.y = 0.15
+		heads[id].rotation.z = 0.0
+	for label in bubbles.values():
+		label.visible = false
+	for line in lines:
+		if tick == line.end:
+			players[line.actor].stop()
+	for line in lines:
+		if tick >= line.begin and tick < line.end:
+			var label: Label3D = bubbles[line.actor]
+			label.text = line.text
+			label.visible = line.bubble
+			if line.mouth:
+				var elapsed: int = tick - int(line.begin)
+				var openness: float = 0.2 + 0.8 * abs(sin(float(elapsed) / fps * 19.0))
+				if line.amplitudes is Array and elapsed < line.amplitudes.size():
+					openness = clampf(float(line.amplitudes[elapsed]),0.0,1.0)
+				mouths[line.actor].scale.y = maxf(0.15,openness)
+				var tilt: float = 0.06 if line.expression == "happy" else 0.025
+				heads[line.actor].rotation.z = tilt * sin(float(elapsed)/fps*5.0)
+			if tick == line.begin and line.stream != null:
+				var player: AudioStreamPlayer3D = players[line.actor]
+				player.stream = line.stream
+				player.play()

@@ -1,0 +1,4 @@
+# Capability registry prototype
+Native named handlers expand typed actions into MovieIR. Unknown names and duplicate registrations are rejected. Built-in move is the first capability; custom native handlers can be registered without changing dispatch. This is an in-process registry, not dynamic binary loading or arbitrary code execution from JSON. Gesture, dialogue and object manipulation require richer IR and rendering support. CI and visual verification pending.
+
+Pose capabilities: face (destination.x is yaw radians, held after start), wave (procedural arm pitch envelope, destination ignored). These can overlap movement; same-channel overlaps are rejected. The Godot playback loop now consumes per-actor samples instead of stale encounter fields. Object interaction remains pending; arm identity and visual motion need verification.
