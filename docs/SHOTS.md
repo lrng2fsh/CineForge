@@ -1,0 +1,2 @@
+# Cinematic direction
+Optional JSON shots specify begin/end ticks (end exclusive), kind wide/medium/close/reaction, actor ID for focused shots, and optional blend ticks. Unspecified intervals retain automatic wide framing. Cuts and smooth camera interpolation preserve the same actor and object timeline. Reaction is a framing preset, not inferred emotion. Camera placement is heuristic; occlusion, screen direction, automatic shot selection, cross-scene continuity and rendered verification remain pending. The demo includes four shots.
