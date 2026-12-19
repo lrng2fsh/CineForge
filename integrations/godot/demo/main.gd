@@ -14,6 +14,15 @@ func box(parent: Node3D, size: Vector3, center: Vector3, color: Color) -> MeshIn
 	parent.add_child(m)
 	m.position = center
 	return m
+func add_prop(p: Dictionary):
+	var pos: Vector3 = p.position
+	var scale_factor: float = p.scale
+	if p.kind == 0:
+		box(self, Vector3(0.25,1.4,0.25)*scale_factor, pos+Vector3(0,0.7,0)*scale_factor, Color.SADDLE_BROWN)
+		box(self, Vector3(1.2,1.2,1.2)*scale_factor, pos+Vector3(0,1.7,0)*scale_factor, Color.FOREST_GREEN)
+		box(self, Vector3(0.8,0.6,0.8)*scale_factor, pos+Vector3(0,2.4,0)*scale_factor, Color.DARK_GREEN)
+	else:
+		box(self, Vector3(0.8,0.5,0.7)*scale_factor, pos+Vector3(0,0.25,0)*scale_factor, Color.SLATE_GRAY)
 func _ready():
 	var bridge = ClassDB.instantiate("CineForgeBridge")
 	if bridge == null:
@@ -36,10 +45,19 @@ func _ready():
 			limbs.append(pivot)
 		else:
 			box(actor,b.size,b.center,color)
-	box(self,Vector3(14,0.2,10),Vector3(1,-0.1,0),Color.DARK_OLIVE_GREEN)
+	var props: Array = bridge.generate_world(42, 32, 8.0)
+	if props.size() != 32 or props != bridge.generate_world(42, 32, 8.0):
+		get_tree().quit(3)
+		return
+	box(self,Vector3(20,0.2,20),Vector3(0,-0.1,0),Color.DARK_OLIVE_GREEN)
+	for p in props:
+		if abs(p.position.z) < 2.0 or abs(p.position.x) > 8.0 or abs(p.position.z) > 8.0:
+			get_tree().quit(4)
+			return
+		add_prop(p)
 	var camera := Camera3D.new()
 	add_child(camera)
-	camera.position = Vector3(5,3,7)
+	camera.position = Vector3(6,5,9)
 	camera.look_at(Vector3(1.5,0.9,0))
 	camera.current = true
 	var light := DirectionalLight3D.new()
