@@ -27,7 +27,7 @@
       "begin": 0,
       "end": 84,
       "destination": [
-        -0.7,
+        -0.4,
         0,
         0
       ]
@@ -38,7 +38,7 @@
       "begin": 0,
       "end": 84,
       "destination": [
-        0.7,
+        0.4,
         0,
         0
       ]
@@ -64,6 +64,37 @@
         0,
         0
       ]
+    }
+  ],
+  "objects": [
+    {
+      "id": "parcel",
+      "position": [
+        -3,
+        0.15,
+        0
+      ]
+    }
+  ],
+  "object_events": [
+    {
+      "tick": 0,
+      "kind": "pickup",
+      "object": "parcel",
+      "actor": "blue"
+    },
+    {
+      "tick": 90,
+      "kind": "exchange",
+      "object": "parcel",
+      "actor": "blue",
+      "recipient": "red"
+    },
+    {
+      "tick": 115,
+      "kind": "drop",
+      "object": "parcel",
+      "actor": "red"
     }
   ]
 }
