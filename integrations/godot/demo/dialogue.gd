@@ -17,12 +17,13 @@ func configure(doc: Dictionary, actors: Array, samples: Array) -> bool:
 		var id: String = samples[j].id
 		var face := Node3D.new()
 		actors[j].add_child(face)
-		face.position = Vector3(0,1.62,0.24)
+		face.position = actors[j].get_meta("mouth_anchor", Vector3(0,1.62,0.285))
 		heads[id] = face
 		var mouth := MeshInstance3D.new()
 		var shape := BoxMesh.new()
 		shape.size = Vector3(0.12,0.06,0.025)
 		mouth.mesh = shape
+		mouth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = Color(0.12,0.04,0.04)
 		mouth.material_override = mat

@@ -6,26 +6,18 @@ var camera := Camera3D.new()
 var frames: Array
 var index := 0
 var dialogue = preload("res://dialogue.gd").new()
-func box(parent: Node3D, size: Vector3, center: Vector3, color: Color) -> MeshInstance3D:
-	var m := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	m.mesh = mesh
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	m.material_override = mat
-	parent.add_child(m)
-	m.position = center
-	return m
+var visuals = preload("res://visual_style.gd").new()
+func box(parent: Node3D, size: Vector3, center: Vector3, color: Color, surface: String = "solid") -> MeshInstance3D:
+	return visuals.box(parent, size, center, color, surface)
 func add_prop(p: Dictionary):
 	var pos: Vector3 = p.position
 	var scale_factor: float = p.scale
 	if p.kind == 0:
-		box(self, Vector3(0.25,1.4,0.25)*scale_factor, pos+Vector3(0,0.7,0)*scale_factor, Color.SADDLE_BROWN)
-		box(self, Vector3(1.2,1.2,1.2)*scale_factor, pos+Vector3(0,1.7,0)*scale_factor, Color.FOREST_GREEN)
-		box(self, Vector3(0.8,0.6,0.8)*scale_factor, pos+Vector3(0,2.4,0)*scale_factor, Color.DARK_GREEN)
+		box(self, Vector3(0.25,1.4,0.25)*scale_factor, pos+Vector3(0,0.7,0)*scale_factor, Color(0.48,0.31,0.17), "wood")
+		box(self, Vector3(1.2,1.2,1.2)*scale_factor, pos+Vector3(0,1.7,0)*scale_factor, Color(0.31,0.59,0.25), "leaf")
+		box(self, Vector3(0.8,0.6,0.8)*scale_factor, pos+Vector3(0,2.4,0)*scale_factor, Color(0.42,0.68,0.29), "leaf")
 	else:
-		box(self, Vector3(0.8,0.5,0.7)*scale_factor, pos+Vector3(0,0.25,0)*scale_factor, Color.SLATE_GRAY)
+		box(self, Vector3(0.8,0.5,0.7)*scale_factor, pos+Vector3(0,0.25,0)*scale_factor, Color(0.51,0.56,0.59), "stone")
 func _ready():
 	var bridge = ClassDB.instantiate("CineForgeBridge")
 	if bridge == null:
@@ -71,10 +63,12 @@ func _ready():
 				var pivot := Node3D.new()
 				actor.add_child(pivot)
 				pivot.position = b.center + Vector3(0,b.size.y/2,0)
-				box(pivot,b.size,Vector3(0,-b.size.y/2,0),color)
+				box(pivot,b.size,Vector3(0,-b.size.y/2,0),color,"cloth")
 				limbs.append(pivot)
 			else:
-				box(actor,b.size,b.center,color)
+				var surface := "skin" if i == 0 else ("wood" if i == 6 else "cloth")
+				box(actor,b.size,b.center,color,surface)
+		visuals.add_face(actor, blocks[0])
 		rigs.append(limbs)
 	add_child(dialogue)
 	if not dialogue.configure(doc, actors, frames[0].actors):
@@ -82,13 +76,13 @@ func _ready():
 		get_tree().quit(6)
 		return
 	for o in frames[0].objects:
-		var mesh := box(self,Vector3(0.3,0.3,0.3),o.position,Color.GOLD)
+		var mesh := box(self,Vector3(0.3,0.3,0.3),o.position,Color(0.88,0.66,0.28),"wood")
 		scene_objects[o.id] = mesh
 	var props: Array = bridge.generate_world(42, 32, 8.0)
 	if props.size() != 32 or props != bridge.generate_world(42, 32, 8.0):
 		get_tree().quit(3)
 		return
-	box(self,Vector3(20,0.2,20),Vector3(0,-0.1,0),Color.DARK_OLIVE_GREEN)
+	box(self,Vector3(64,0.2,64),Vector3(0,-0.1,0),Color(0.49,0.66,0.31),"grass")
 	for p in props:
 		if abs(p.position.z) < 2.0 or abs(p.position.x) > 8.0 or abs(p.position.z) > 8.0:
 			get_tree().quit(4)
@@ -111,15 +105,12 @@ func _ready():
 		root.position = Vector3(pos[0],pos[1],pos[2])
 		root.rotation.y = float(item.get("yaw", 0.0))
 		for part in parts:
-			box(root,part.size,part.center,part.color)
+			box(root,part.size,part.center,part.color,"wood")
 	add_child(camera)
 	camera.position = Vector3(6,5,9)
 	camera.look_at(Vector3(1.5,0.9,0))
 	camera.current = true
-	var light := DirectionalLight3D.new()
-	add_child(light)
-	light.rotation_degrees = Vector3(-45,-30,0)
-	light.shadow_enabled = true
+	visuals.add_lighting(self)
 func _process(_delta):
 	if frames.is_empty():
 		return
