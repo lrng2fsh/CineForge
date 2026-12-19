@@ -1,0 +1,2 @@
+# Specification
+Support structured character, asset, scene and action definitions; deterministic timeline sampling; procedural geometry; capability discovery; continuity; automatic camera selection; editable scenes and MP4 export. Initial implementation covers only geometry and walk sampling. Unsupported actions must fail explicitly. No generative video models or story-specific hardcoded workflows.

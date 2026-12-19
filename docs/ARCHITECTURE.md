@@ -1,0 +1,2 @@
+# Architecture
+Prompt -> optional LLM -> versioned MovieIR -> validation and capability planning -> asset factory -> choreography and timeline -> style provider -> Godot adapter -> FFmpeg export. Core must remain independent of renderer. Canonical anatomy, persistent IDs, fixed simulation ticks, shot caching and explicit action preconditions. Never execute arbitrary LLM-generated code. Godot integration is planned, not implemented.

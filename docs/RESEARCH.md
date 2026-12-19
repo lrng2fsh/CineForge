@@ -1,0 +1,2 @@
+# Research backlog
+Adopt Godot/godot-cpp (MIT, verify pinned versions); evaluate Voxel Tools, Jolt and FastNoise2. Study DyCraft for intermediate representations and verification; Idea to 3D for camera scoring; Stopmo Studio for shot caching. Mine-imator reference only pending license clearance. Evaluate OpenSubdiv and MakeHuman asset licensing for cartoon phase; Rhubarb and FFmpeg for audio/export. No external code imported yet; audit all licenses before integration.
