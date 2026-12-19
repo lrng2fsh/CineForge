@@ -2,6 +2,7 @@
 #include "world.hpp"
 #include "choreography.hpp"
 #include "movie_ir.hpp"
+#include "capabilities.hpp"
 #include <godot_cpp/variant/string.hpp>
 #include <godot_cpp/variant/variant.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
@@ -33,7 +34,8 @@ public:
  if(doc["actors"].get_type()!=Variant::ARRAY||doc["actions"].get_type()!=Variant::ARRAY)return out;
  Array actors=doc["actors"],actions=doc["actions"];if(actors.size()>64||actions.size()>10000||m.ticks>18000)return out;
  for(int i=0;i<actors.size();++i){if(actors[i].get_type()!=Variant::DICTIONARY)return out;Dictionary a=actors[i];m.actors.push_back({str(a["id"]),vec(a["start"])});}
- for(int i=0;i<actions.size();++i){if(actions[i].get_type()!=Variant::DICTIONARY)return out;Dictionary a=actions[i];if(str(a["kind"])!="move")return out;m.moves.push_back({str(a["actor"]),number(a["begin"]),number(a["end"]),vec(a["destination"])});}
+ auto registry=cineforge::default_capabilities();
+ for(int i=0;i<actions.size();++i){if(actions[i].get_type()!=Variant::DICTIONARY)return out;Dictionary a=actions[i];registry.expand({str(a["kind"]),str(a["actor"]),number(a["begin"]),number(a["end"]),vec(a["destination"])},m);}
  for(auto& f:cineforge::compile_movie(m)){Dictionary d;Array samples;for(auto& a:f.actors){Dictionary x;x["id"]=String(a.id.c_str());x["position"]=Vector3(a.position.x,a.position.y,a.position.z);x["gait"]=a.gait;samples.append(x);}d["actors"]=samples;d["camera"]=Vector3(f.camera.x,f.camera.y,f.camera.z);d["target"]=Vector3(f.target.x,f.target.y,f.target.z);out.append(d);}
  }catch(const std::invalid_argument&){}return out;
  }
