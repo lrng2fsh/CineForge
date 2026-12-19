@@ -1,0 +1,2 @@
+# Capability registry prototype
+Native named handlers expand typed actions into MovieIR. Unknown names and duplicate registrations are rejected. Built-in move is the first capability; custom native handlers can be registered without changing dispatch. This is an in-process registry, not dynamic binary loading or arbitrary code execution from JSON. Gesture, dialogue and object manipulation require richer IR and rendering support. CI and visual verification pending.
