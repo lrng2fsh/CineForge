@@ -6,6 +6,7 @@
 #include "objects.hpp"
 #include "shots.hpp"
 #include "director.hpp"
+#include "composition.hpp"
 #include <godot_cpp/variant/string.hpp>
 #include <godot_cpp/variant/variant.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
@@ -52,6 +53,10 @@ public:
  shots=cineforge::plan_shots(m,cues);
  }
  cineforge::direct_shots(timeline,shots);
+ if(!doc.has("shots")){
+ auto scenery=cineforge::generate_world(42,32,8.0);
+ for(auto& frame:timeline)frame.camera=cineforge::compose_camera(frame.camera,frame.target,scenery);
+ }
  auto object_frames=cineforge::compile_objects(timeline,objects,events);
  size_t tick=0;
  for(auto& f:timeline){Dictionary d;Array samples;for(auto& a:f.actors){Dictionary x;x["id"]=String(a.id.c_str());x["position"]=Vector3(a.position.x,a.position.y,a.position.z);x["gait"]=a.gait;x["yaw"]=a.yaw;x["wave"]=a.wave;samples.append(x);}d["actors"]=samples;Array props;for(auto& o:object_frames[tick++]){Dictionary p;p["id"]=String(o.id.c_str());p["owner"]=String(o.owner.c_str());p["position"]=Vector3(o.position.x,o.position.y,o.position.z);props.append(p);}d["objects"]=props;d["camera"]=Vector3(f.camera.x,f.camera.y,f.camera.z);d["target"]=Vector3(f.target.x,f.target.y,f.target.z);out.append(d);}
