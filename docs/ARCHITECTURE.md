@@ -1,2 +1,42 @@
-# Architecture
-Prompt -> optional LLM -> versioned MovieIR -> validation and capability planning -> asset factory -> choreography and timeline -> style provider -> Godot adapter -> FFmpeg export. Core must remain independent of renderer. Canonical anatomy, persistent IDs, fixed simulation ticks, shot caching and explicit action preconditions. Never execute arbitrary LLM-generated code. Godot integration is planned, not implemented.
+# Architecture (current at World Factory V2)
+
+CineForge is a C++20 procedural animation and cinematic rendering engine, not a video diffusion model. The current pipeline runs end to end from a constrained English script to a versioned scene plan, then through Godot and FFmpeg.
+
+```text
+User intent / constrained English
+    -> optional external prompt translator (explicit opt-in)
+    -> native text director and capability registry
+    -> story JSON (ordered MovieIR scene documents)
+    -> validation + continuity + spatial constraints
+    -> deterministic world / character / object factories
+    -> fixed-tick motion + action/interaction sampling
+    -> automatic shot planning + camera scoring
+    -> Godot GDExtension
+    -> voxel rig, procedural environment and lighting, dialogue/audio
+    -> fixed-FPS AVI clips
+    -> FFmpeg MP4 clips and final concatenated movie
+```
+
+## Components and ownership
+| Component | Current files | Responsibility |
+|---|---|---|
+| Native core / canonical motion | engine/core.*, movie_ir.hpp, choreography.hpp | Renderer-neutral geometry, actors, poses and deterministic sampling |
+| Capability and text planning | engine/capabilities.hpp, text_director.*, director.hpp | Action expansion, restricted English grammar, dialogue-based shots |
+| Asset and world generation | engine/assets.hpp, world.hpp, stage.hpp, layout.hpp | Original semantic primitive geometry, appearances, seeded stage recipes and obstacles |
+| Spatial / object / camera | engine/navigation.hpp, objects.hpp, shots.hpp, composition.hpp | Route validation, interactions, shot evaluation |
+| Multi-scene state | engine/story.hpp, text_director.cpp, scripts/render-story.ps1 | Native continuity prototype and currently used planner/PowerShell state resolution |
+| Native CLI | applications/main.cpp, CMakeLists.txt | No-arg motion demo and `plan` command; not itself a movie encoder |
+| Godot native bridge | integrations/godot/extension.cpp, CMakeLists.txt | Typed data conversion, scene compilation, geometry and timeline export via GDExtension |
+| Renderer | integrations/godot/demo/main.gd, combat_rig.gd, dialogue.gd, visual_style.gd | Procedural mesh/materials, actor pose playback, world, camera, lighting, audio/bubbles |
+| Tooling | scripts/build-windows.ps1, render-windows.ps1, render-story.ps1, generate-windows.ps1, synthesize-dialogue.py | Incremental builds, single/multi-clip rendering, optional LLM translation and speech preprocessing |
+
+The adapter pins godot-cpp 4.3 stable; MSVC build configuration is isolated to avoid CRT/iterator-debug mismatch. The current Compatibility renderer and 720p/30 fps baseline target a modest GPU. Do not change the pin or renderer without a documented, validated compatibility/performance reason.
+
+## Ownership boundaries
+- Planning describes **what happens**, not GPU commands or arbitrary executable code. Validate untrusted plans; an unsupported request must fail with actionable feedback.
+- Native simulation owns semantic actions, time/positions, scene identity, attachment/continuity and motion intent. Rendering consumes samples; do not encode narrative rules in GDScript or renderer-specific JSON.
+- Data-driven styles must share a semantic/rig contract. Today the voxel rig is hard-coded primitive geometry; introduce canonical roles, joint/attachment contracts and style providers incrementally rather than rewriting the core for cartoons.
+- The current multi-scene runner duplicates some continuity logic from the separate native story compiler. This is technical debt, not a desirable architecture. Migrate to one validated ownership path with compatibility tests.
+- The optional translator is a Chat Completions-compatible endpoint returning restricted English clauses; no mandatory LLM. It is not a fully validated long-form story generator. Speech tools are separate and opt-in.
+
+See [HANDOFF.md](HANDOFF.md) for verification status and known gaps; [ROADMAP.md](ROADMAP.md) for the future architecture.
