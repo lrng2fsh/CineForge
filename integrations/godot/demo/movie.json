@@ -103,13 +103,24 @@
       "actor": "blue",
       "begin": 55,
       "end": 90,
-      "text": "Delivery for you!"
+      "text": "Delivery for you!",
+      "translations": {
+        "es": "¡Entrega para ti!",
+        "fr": "Une livraison pour vous !",
+        "hmn": "Muaj khoom xa tuaj rau koj!"
+      }
     },
     {
       "actor": "red",
       "begin": 90,
       "end": 120,
-      "text": "Thank you!"
+      "text": "Thank you!",
+      "translations": {
+        "es": "¡Gracias!",
+        "fr": "Merci !",
+        "hmn": "Ua tsaug!"
+      }
     }
-  ]
+  ],
+  "language": "en"
 }
