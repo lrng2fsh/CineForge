@@ -23,6 +23,7 @@ class CineForgeBridge : public RefCounted {
  GDCLASS(CineForgeBridge, RefCounted)
 protected:
  static void _bind_methods(){
+ ClassDB::bind_method(D_METHOD("prop_asset","kind","scale","color"), &CineForgeBridge::prop_asset);
  ClassDB::bind_method(D_METHOD("character_asset","recipe"), &CineForgeBridge::character_asset);
  ClassDB::bind_method(D_METHOD("compile_scene","document"), &CineForgeBridge::compile_scene);
  ClassDB::bind_method(D_METHOD("encounter","separation","gap","seconds","fps"), &CineForgeBridge::encounter);
@@ -31,6 +32,10 @@ protected:
  ClassDB::bind_method(D_METHOD("walk","start","end","seconds","fps"), &CineForgeBridge::walk);
  }
 public:
+ Array prop_asset(String kind,double scale,Color color){
+ Array out;
+ try{for(auto& p:cineforge::prop_asset(kind.utf8().get_data(),scale,{color.r,color.g,color.b})){Dictionary d;d["role"]=String(p.role.c_str());d["center"]=Vector3(p.geometry.center.x,p.geometry.center.y,p.geometry.center.z);d["size"]=Vector3(p.geometry.size.x,p.geometry.size.y,p.geometry.size.z);d["color"]=Color(p.color.r,p.color.g,p.color.b);out.append(d);}}catch(const std::invalid_argument&){}return out;
+ }
  Array character_asset(Dictionary recipe){
  Array out;
  try{
