@@ -5,6 +5,7 @@
 #include "capabilities.hpp"
 #include "objects.hpp"
 #include "shots.hpp"
+#include "director.hpp"
 #include <godot_cpp/variant/string.hpp>
 #include <godot_cpp/variant/variant.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
@@ -45,6 +46,11 @@ public:
  auto timeline=cineforge::compile_movie(m);
  std::vector<cineforge::ShotIR> shots;
  if(doc.has("shots")){if(doc["shots"].get_type()!=Variant::ARRAY)return out;Array list=doc["shots"];if(list.size()>10000)return out;for(int i=0;i<list.size();++i){if(list[i].get_type()!=Variant::DICTIONARY)return out;Dictionary q=list[i];shots.push_back({number(q["begin"]),number(q["end"]),str(q["kind"]),q.has("actor")?str(q["actor"]):std::string{},q.has("blend")?number(q["blend"]):0u});}}
+ if(!doc.has("shots")){
+ std::vector<cineforge::DialogueCue> cues;
+ if(doc.has("dialogue")){if(doc["dialogue"].get_type()!=Variant::ARRAY)return out;Array list=doc["dialogue"];if(list.size()>10000)return out;for(int i=0;i<list.size();++i){if(list[i].get_type()!=Variant::DICTIONARY)return out;Dictionary q=list[i];cues.push_back({number(q["begin"]),number(q["end"]),str(q["actor"])});}}
+ shots=cineforge::plan_shots(m,cues);
+ }
  cineforge::direct_shots(timeline,shots);
  auto object_frames=cineforge::compile_objects(timeline,objects,events);
  size_t tick=0;
