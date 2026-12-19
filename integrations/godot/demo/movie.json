@@ -122,5 +122,50 @@
       }
     }
   ],
-  "language": "en"
+  "language": "en",
+  "set_assets": [
+    {
+      "kind": "house",
+      "position": [
+        -5,
+        0,
+        -5
+      ],
+      "scale": 1.5,
+      "color": [
+        0.7,
+        0.55,
+        0.35
+      ]
+    },
+    {
+      "kind": "table",
+      "position": [
+        3,
+        0,
+        -2
+      ],
+      "scale": 1,
+      "color": [
+        0.45,
+        0.25,
+        0.12
+      ]
+    },
+    {
+      "kind": "chair",
+      "position": [
+        4,
+        0,
+        -2
+      ],
+      "scale": 1,
+      "yaw": 1.57,
+      "color": [
+        0.45,
+        0.25,
+        0.12
+      ]
+    }
+  ]
 }
