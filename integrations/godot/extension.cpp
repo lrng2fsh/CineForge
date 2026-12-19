@@ -1,5 +1,6 @@
 #include "core.hpp"
 #include "assets.hpp"
+#include "layout.hpp"
 #include <godot_cpp/variant/color.hpp>
 #include "world.hpp"
 #include "choreography.hpp"
@@ -23,6 +24,7 @@ class CineForgeBridge : public RefCounted {
  GDCLASS(CineForgeBridge, RefCounted)
 protected:
  static void _bind_methods(){
+ ClassDB::bind_method(D_METHOD("layout_set","requests","seed","extent"), &CineForgeBridge::layout_set);
  ClassDB::bind_method(D_METHOD("prop_asset","kind","scale","color"), &CineForgeBridge::prop_asset);
  ClassDB::bind_method(D_METHOD("character_asset","recipe"), &CineForgeBridge::character_asset);
  ClassDB::bind_method(D_METHOD("compile_scene","document"), &CineForgeBridge::compile_scene);
@@ -32,6 +34,15 @@ protected:
  ClassDB::bind_method(D_METHOD("walk","start","end","seconds","fps"), &CineForgeBridge::walk);
  }
 public:
+ Array layout_set(Array requests,int64_t seed,double extent){
+ Array out;
+ if(requests.size()>128||seed<0||seed>4294967295LL)return out;
+ try{
+ std::vector<cineforge::LayoutRequest> items;
+ for(int i=0;i<requests.size();++i){if(requests[i].get_type()!=Variant::DICTIONARY)return out;Dictionary q=requests[i];String kind=q["kind"];Array rgb=q["color"];if(rgb.size()!=3)return out;items.push_back({kind.utf8().get_data(),double(q["scale"]),{double(rgb[0]),double(rgb[1]),double(rgb[2])}});}
+ for(auto& item:cineforge::layout_set(items,static_cast<unsigned>(seed),extent)){Dictionary d;d["kind"]=String(item.asset.kind.c_str());d["scale"]=item.asset.scale;Array rgb;rgb.append(item.asset.color.r);rgb.append(item.asset.color.g);rgb.append(item.asset.color.b);d["color"]=rgb;Array pos;pos.append(item.position.x);pos.append(item.position.y);pos.append(item.position.z);d["position"]=pos;out.append(d);}
+ }catch(const std::invalid_argument&){}return out;
+ }
  Array prop_asset(String kind,double scale,Color color){
  Array out;
  try{for(auto& p:cineforge::prop_asset(kind.utf8().get_data(),scale,{color.r,color.g,color.b})){Dictionary d;d["role"]=String(p.role.c_str());d["center"]=Vector3(p.geometry.center.x,p.geometry.center.y,p.geometry.center.z);d["size"]=Vector3(p.geometry.size.x,p.geometry.size.y,p.geometry.size.z);d["color"]=Color(p.color.r,p.color.g,p.color.b);out.append(d);}}catch(const std::invalid_argument&){}return out;
