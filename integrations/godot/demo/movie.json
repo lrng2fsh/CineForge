@@ -96,5 +96,20 @@
       "object": "parcel",
       "actor": "red"
     }
+  ],
+  "dialogue_mode": "bubbles",
+  "dialogue": [
+    {
+      "actor": "blue",
+      "begin": 55,
+      "end": 90,
+      "text": "Delivery for you!"
+    },
+    {
+      "actor": "red",
+      "begin": 90,
+      "end": 120,
+      "text": "Thank you!"
+    }
   ]
 }
