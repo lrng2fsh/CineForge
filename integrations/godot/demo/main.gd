@@ -21,6 +21,7 @@ func add_prop(p: Dictionary):
 	else:
 		box(self, Vector3(0.8,0.5,0.7)*scale_factor, pos+Vector3(0,0.25,0)*scale_factor, Color(0.51,0.56,0.59), "stone")
 func _ready():
+	get_window().size = Vector2i(1280, 720)
 	var bridge = ClassDB.instantiate("CineForgeBridge")
 	if bridge == null:
 		get_tree().quit(1)

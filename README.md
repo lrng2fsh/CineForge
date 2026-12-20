@@ -11,7 +11,7 @@ cmake -S . -B build
 cmake --build build
 ctest --test-dir build -C Release --output-on-failure
 ```
-The CLI can emit a simple motion demo (no arguments) or compile a constrained English script with `plan --prompt-file prompt.txt --duration 12 --output story.json`. The Windows wrapper builds the planner and orchestrates movie generation; the CLI does not directly render movies. Currently only a subset of native tests are registered in CTest; see handoff P0 for full test consolidation.
+The CLI can emit a simple motion demo (no arguments) or compile a constrained English script with `plan --prompt-file prompt.txt --duration 12 --output story.json`. The Windows wrapper builds the planner and orchestrates movie generation; the CLI does not directly render movies. All 16 native test executables are registered in CTest.
 
 ## Windows Godot rendering
 See [Windows setup](docs/WINDOWS.md) for separate native build and movie rendering commands, including optional MP4 export.

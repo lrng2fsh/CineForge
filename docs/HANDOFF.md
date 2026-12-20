@@ -3,8 +3,8 @@
 **Snapshot date:** 2026-12-19  
 **Repository:** https://github.com/lrng2fsh/CineForge  
 **Development branch:** `feature/asset-factory`  
-**Last engine change at handoff:** `d11e0e8bd9ff07af62d5b17b7722a10e56bfb3eb` (World Factory V2). A later handoff commit may contain documentation only. Verify current HEAD before working.  
-**First task:** P0 baseline verification below, then Animation V3.  
+**Last verified baseline:** P0 complete (2026-12-19) on top of `f42cf11` (World Factory V2); see `docs/EXPERIMENTS.md` for measured evidence and remaining limits.  
+**Current task:** implement [Animation V3](ANIMATION_V3.md) slices A–D in order, validating each slice before advancing.  
 **Suggested Codex setting:** GPT-6.2 Sol / Medium; use narrower/lower-cost models for well-bounded tasks, escalate for difficult native/renderer issues. The user wants autonomous development, not repeated permission requests or manual pulls/renders for each safe iteration.
 
 ## 1. Product intent
@@ -29,10 +29,10 @@ The user's Windows machine has approximately 6 GB VRAM and Godot under `C:\work\
 | Art direction | Existing original voxel aesthetic | No implemented low-poly/cartoon provider; refactor shared semantic rig first; only ingest owned/licensed assets |
 
 ## 3. Evidence at snapshot
-- Base user-tested Windows demo: 4.03s, 1280×720, 30 fps (the user's uploaded MP4). Not a proof that later features render correctly.
-- World Factory V2: all 16 native test executables passed locally (GCC C++20); Godot 4.8 headless visual test and main script parse passed. The generated six-scene fixture has exactly 720 planned frames / 24 seconds.
-- [C++ CI](https://github.com/lrng2fsh/CineForge/actions/runs/50554485766) completed successfully on Windows-2022, Linux and macOS, including Windows plan-only smokes. [Procedural world CI](https://github.com/lrng2fsh/CineForge/actions/runs/50554485786) passed. [Godot adapter CI](https://github.com/lrng2fsh/CineForge/actions/runs/50554485768): Linux Godot 4.3 full headless world/combat/navigation smoke passed; Windows Debug also passed, including world/combat/navigation smoke; Windows Release was still running when last checked. Recheck it before treating both Windows configurations as green.
-- Graphical MP4 export on the latest commit, frame/audio validation, external LLM/speech provider behavior and VRAM/performance benchmarks are still pending. Do not report them as passed.
+- P0 (2026-12-19): all 16 native tests are registered in `CMakeLists.txt` and passed via `ctest -C Release` (16/16, 0.24 s) on Windows/MSVC. `navigation_tests` uses explicit returns so Release assertions are not stripped. Duplicate `world.yml` was removed after CI CTest consolidation.
+- P0 local adapter/renders (Windows, Godot 4.3, GTX 1060/Compatibility): headless `visual_smoke.gd`, default demo, navigation, combat and all six world-story scenes exit 0. Graphical legacy demo (121 frames, 1280×720, 30 fps, 4.033 s), combat example (450 frames, 15.000 s) and six-scene world story (720 frames, 24.000 s video) all decoded with exit 0; AVI/MP4 streams and sampled frames reviewed. `movie.json` hash restored. `main.gd` now forces 1280×720 in `_ready` so RDP/small desktops cannot clamp movie output; do not re-add the abandoned frame-0-in-`_ready` change, which drops one frame per clip.
+- CI on `f42cf11`: C++ CI (Linux/macOS/Windows-2022), Procedural world tests and Godot adapter (Linux + Windows Release and Debug) all completed successfully.
+- Still pending/not passed: cold build benchmarking, peak VRAM measurements, external Chat Completions/LLM and speech provider behavior, end-to-end speech/audio mux verification, and production reliability work in P3/P5/P7. Do not report them as passed.
 
 ## 4. Local start (Windows PowerShell)
 From the existing local clone, check for uncommitted user work; never discard it. If safe:
@@ -102,13 +102,10 @@ ffmpeg -y -i build/story/movie.mp4 -vf "fps=1,scale=640:-1" build/review/frame-%
 ```
 Verify output duration/frame count, resolution, streams and successful decoding; watch playback and inspect sampled frames. At 24 seconds and 30 fps the plan expects 720 frames; if encoded duration differs, inspect clip and concat timing before claiming success. Time build/plan/render/encode separately and record actual hardware/VRAM and renderer settings. Do not upload artifacts to public GitHub by default. If visual inspection isn't possible, say so.
 
-## 5. First Codex assignment (P0)
-1. Verify branch, prerequisites and workspace cleanliness. Check current CI and read the local code. Preserve the existing demo and user work.
-2. Register all 16 existing native test executables in CMake/CTest; retain each existing test and prove the full suite is invoked in Release (avoid assertions being compiled out). Align CI to a single full-suite test entry without reducing coverage. Add a command or documented invocation that stops on failed tests.
-3. On Windows, rebuild the native extension, run headless smoke for the default and navigation/combat/world fixtures, and render the original demo plus the six-scene world story to uniquely named outputs under ignored build directories. Validate streams/frames/duration, review sampled output, and fix real blockers without adding new features yet.
-4. Specifically check combat poses/weapon visibility, dialogue bubbles, correct named locations/daylight, camera framing, and restoration of demo/movie.json. A file existing is not sufficient evidence of success. For performance record a baseline on the user's 6 GB machine; do not invent a target result.
-5. Record failures and evidence in docs/EXPERIMENTS.md; commit the P0 test/verification changes separately. Leave the branch clean except user files. If Windows/graphics cannot be accessed, complete the test infrastructure and mark the remaining proof blocked.
-6. Proceed to [Animation V3](ANIMATION_V3.md), in its ordered slices, when baseline gates pass. Use [QUALITY_GATES.md](QUALITY_GATES.md), then [ROADMAP.md](ROADMAP.md). No hardcoded demo-only workflow.
+## 5. Completed P0 and next assignment (Animation V3)
+1. P0 is complete: 16 CTest targets registered and green in Release; headless smoke for default/navigation/combat/world passed; legacy demo, combat and six-scene world-story rendered to `build/p0/` with stream/frame/duration/decode validation and sampled-frame review; blockers fixed (720p window enforcement, navigation Release checks, reverted frame-dropping `main.gd` edit); evidence recorded in `docs/EXPERIMENTS.md`. Preserve the untracked local `zombie-story.json` user file.
+2. Proceed to [Animation V3](ANIMATION_V3.md), in its ordered slices A–D. Keep each slice small, add independent native tests (invalid inputs, determinism, exact ticks, channel conflicts, reset), update CMake test registration/CI as needed, run adapter headless and graphical checks, and record results and limitations in `docs/EXPERIMENTS.md`, capability/grammar docs and `docs/ROADMAP.md`.
+3. Do not move to P2 until Animation V3 completion evidence is met or an explicit blocker is recorded. Use [QUALITY_GATES.md](QUALITY_GATES.md), then [ROADMAP.md](ROADMAP.md). No hardcoded demo-only workflow.
 
 ## 6. Known engineering risks
 - Godot-cpp 4.3 MSVC CRT configuration must remain consistent; do not switch generator/VS version casually.
