@@ -29,7 +29,7 @@ foreach($scene in $doc.scenes){
   }
   $swords[$actor.id]=[bool]$actor.sword -or @($scene.actions | Where-Object {$_.kind -eq "draw_sword" -and $_.actor -eq $actor.id}).Count -gt 0
   $positions[$actor.id]=$actor.start
-  foreach($move in @($scene.actions | Where-Object {$_.kind -eq "move" -and $_.actor -eq $actor.id} | Sort-Object end)){
+  foreach($move in @($scene.actions | Where-Object {($_.kind -eq "move" -or $_.kind -eq "run") -and $_.actor -eq $actor.id} | Sort-Object end)){
    $positions[$actor.id]=$move.destination
   }
  }

@@ -19,10 +19,12 @@ public:
 };
 inline CapabilityRegistry default_capabilities(){
  CapabilityRegistry r;
- r.add("move",[](const ActionIR& a,MovieIR& m){m.moves.push_back({a.actor,a.begin,a.end,a.destination});});
+ r.add("move",[](const ActionIR& a,MovieIR& m){m.moves.push_back({a.actor,a.begin,a.end,a.destination,"walk"});});
+ r.add("run",[](const ActionIR& a,MovieIR& m){m.moves.push_back({a.actor,a.begin,a.end,a.destination,"run"});});
  r.add("face",[](const ActionIR& a,MovieIR& m){m.poses.push_back({a.actor,a.kind,a.begin,a.end,a.destination});});
  r.add("wave",[](const ActionIR& a,MovieIR& m){m.poses.push_back({a.actor,a.kind,a.begin,a.end,a.destination});});
  for(auto kind:{"draw_sword","strike","block","dodge"})r.add(kind,[](const ActionIR& a,MovieIR& m){m.combat.push_back({a.kind,a.actor,a.target,a.begin,a.end});});
+ for(auto kind:{"jump","fall","recover"})r.add(kind,[](const ActionIR& a,MovieIR& m){m.air.push_back({a.actor,a.kind,a.begin,a.end});});
  return r;
 }
 }

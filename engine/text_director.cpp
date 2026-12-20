@@ -78,7 +78,7 @@ Parsed parse(std::string_view prompt){
   }
   Beat b;
   bool recognized=false;
-  for(auto verb:{" says "," approaches "," meets "," faces "," strikes "," blocks "," dodges "," draws "," walks "," waves"," waits"}){
+  for(auto verb:{" says "," approaches "," meets "," faces "," strikes "," blocks "," dodges "," draws "," walks "," runs "," jumps"," falls"," recovers"," waves"," waits"}){
    auto at=s.find(verb);if(at==std::string::npos)continue;
    b.actor=reference(s.substr(0,at));b.verb=trim(verb);
    auto tail=trim(original.substr(at+std::char_traits<char>::length(verb)));
@@ -92,9 +92,9 @@ Parsed parse(std::string_view prompt){
     if(b.target==b.actor)throw std::invalid_argument("actor cannot target itself");
    }else if(b.verb=="draws"){
     if(lower(tail)!="sword"&&lower(tail)!="a sword")throw std::invalid_argument("draws requires sword");
-   }else if(b.verb=="walks"){
+   }else if(b.verb=="walks"||b.verb=="runs"){
     b.target=lower(tail);
-    if(b.target!="left"&&b.target!="right")throw std::invalid_argument("walks requires left or right");
+    if(b.target!="left"&&b.target!="right")throw std::invalid_argument(b.verb+" requires left or right");
    }else if(!tail.empty())throw std::invalid_argument("unexpected words after "+b.verb);
    recognized=true;break;
   }
@@ -136,12 +136,12 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
  TextStory story;
  std::map<std::string,Vec3> positions;
  std::map<std::string,double> yaws;
- std::map<std::string,bool> swords;
+ std::map<std::string,bool> swords,downed;
  for(size_t i=0;i<p.cast.size();++i){
   auto& a=p.cast[i];
   positions[a.id]={(double(i)-double(p.cast.size()-1)/2.0)*2.0,0,0};
   story.appearances[a.id]=appearance(a,i);
-  yaws[a.id]=0;swords[a.id]=false;
+  yaws[a.id]=0;swords[a.id]=false;downed[a.id]=false;
  }
  std::string previous;
  for(auto& spec:p.scenes){
@@ -155,7 +155,7 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
   previous=spec.location;
   Navigator nav(generate_stage(spec.world).obstacles);
   auto& beats=spec.beats;
-  for(auto& a:p.cast)scene.movie.actors.push_back({a.id,positions.at(a.id),swords.at(a.id),a.role=="zombie"});
+  for(auto& a:p.cast)scene.movie.actors.push_back({a.id,positions.at(a.id),swords.at(a.id),a.role=="zombie",downed.at(a.id)});
   auto registry=default_capabilities();
   unsigned cursor=0;
   auto action=[&](std::string kind,std::string actor,unsigned begin,unsigned end,Vec3 dest,std::string target={}){
@@ -169,9 +169,18 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
   for(auto& beat:beats){
    unsigned span=remaining/beats_left;remaining-=span;--beats_left;
    unsigned end=cursor+span;auto& pos=positions.at(beat.actor);
+   if(downed.at(beat.actor)&&beat.verb!="says"&&beat.verb!="waits"&&beat.verb!="recovers")
+    throw std::invalid_argument("downed actor requires recovers before action: "+beat.actor);
+   auto short_span=[&](unsigned cap){unsigned d=std::min(span,cap);return d<6?span:d;};
    if(beat.verb=="says")scene.dialogue.push_back({{cursor,end,beat.actor},beat.line});
    else if(beat.verb=="waves")action("wave",beat.actor,cursor,end,{0,0,0});
-   else if(beat.verb=="faces"){
+   else if(beat.verb=="jumps")action("jump",beat.actor,cursor,cursor+short_span(30),{0,0,0});
+   else if(beat.verb=="falls"){
+    action("fall",beat.actor,cursor,cursor+short_span(24),{0,0,0});downed[beat.actor]=true;
+   }else if(beat.verb=="recovers"){
+    if(!downed.at(beat.actor))throw std::invalid_argument("recovers requires a downed actor");
+    action("recover",beat.actor,cursor,cursor+short_span(24),{0,0,0});downed[beat.actor]=false;
+   }else if(beat.verb=="faces"){
     auto q=positions.at(beat.target);face(beat.actor,cursor,end,std::atan2(q.x-pos.x,q.z-pos.z));
    }else if(beat.verb=="draws"){
     if(swords.at(beat.actor))throw std::invalid_argument("sword already drawn");
@@ -182,10 +191,12 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
     face(beat.target,cursor,end,std::atan2(pos.x-q.x,pos.z-q.z));
     std::string kind=beat.verb=="strikes"?"strike":beat.verb=="blocks"?"block":"dodge";
     action(kind,beat.actor,cursor,std::min(end,cursor+45),{0,0,0},beat.target);
-   }else if(beat.verb=="walks"||beat.verb=="approaches"||beat.verb=="meets"){
+   }else if(beat.verb=="walks"||beat.verb=="runs"||beat.verb=="approaches"||beat.verb=="meets"){
     Vec3 q=pos;
-    if(beat.verb=="walks")q.x+=beat.target=="left"?-1.5:1.5;
-    else{
+    if(beat.verb=="walks"||beat.verb=="runs"){
+     double step=beat.verb=="runs"?2.0:1.5;
+     q.x+=beat.target=="left"?-step:step;
+    }else{
      auto target=positions.at(beat.target);double d=target.x-pos.x;
      if(std::abs(d)<1.2)throw std::invalid_argument("actors already touching or too close to approach");
      q.x=target.x-(d>0?1.2:-1.2);
@@ -198,7 +209,7 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
     if(!nav.clear(pos,q))throw std::invalid_argument("movement blocked by scenery");
     face(beat.actor,cursor,end,std::atan2(q.x-pos.x,q.z-pos.z));
     if(beat.verb=="meets")face(beat.target,cursor,end,std::atan2(q.x-positions.at(beat.target).x,0.0));
-    action("move",beat.actor,cursor,end,q);pos=q;
+    action(beat.verb=="runs"?"run":"move",beat.actor,cursor,end,q);pos=q;
    }
    cursor=end;
   }
@@ -208,7 +219,7 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
   }
   scene.movie.ticks=cursor;
   validate(scene.movie);
-  if(!scene.movie.combat.empty())(void)compile_movie(scene.movie);
+  if(!scene.movie.combat.empty()||!scene.movie.air.empty())(void)compile_movie(scene.movie);
   for(auto& a:scene.movie.actors)if(!nav.clear(a.start,a.start))throw std::invalid_argument("blocked actor start");
   std::vector<DialogueCue> cues;
   for(auto& l:scene.dialogue)cues.push_back(l.cue);
@@ -229,7 +240,7 @@ std::string story_json(const TextStory& story){
  for(size_t i=0;i<story.scenes.size();++i){
   auto& s=story.scenes[i];if(i)o<<',';
   o<<"\n    {\"id\":\"scene-"<<i+1<<"\",\"location\":"<<quote(s.location)<<",\"world\":{\"biome\":"<<quote(s.world.biome)<<",\"seed\":"<<s.world.seed<<",\"time\":"<<quote(s.world.time)<<",\"fog\":"<<(s.world.fog?"true":"false")<<"},\"version\":1,\"fps\":30,\"ticks\":"<<s.movie.ticks<<",\"navigation\":true,\"dialogue_mode\":\"bubbles\",\"actors\":[";
-  for(size_t j=0;j<s.movie.actors.size();++j){auto& a=s.movie.actors[j];if(j)o<<',';o<<"{\"id\":"<<quote(a.id)<<",\"start\":";vec(o,a.start);if(a.sword)o<<",\"sword\":true";if(a.zombie)o<<",\"zombie\":true";o<<'}';}
+  for(size_t j=0;j<s.movie.actors.size();++j){auto& a=s.movie.actors[j];if(j)o<<',';o<<"{\"id\":"<<quote(a.id)<<",\"start\":";vec(o,a.start);if(a.sword)o<<",\"sword\":true";if(a.zombie)o<<",\"zombie\":true";if(a.downed)o<<",\"downed\":true";o<<'}';}
   o<<"],\"actions\":[";
   for(size_t j=0;j<s.actions.size();++j){auto& a=s.actions[j];if(j)o<<',';o<<"{\"kind\":"<<quote(a.kind)<<",\"actor\":"<<quote(a.actor)<<",\"begin\":"<<a.begin<<",\"end\":"<<a.end<<",\"destination\":";vec(o,a.destination);if(!a.target.empty())o<<",\"target\":"<<quote(a.target);o<<'}';}
   o<<"],\"dialogue\":[";

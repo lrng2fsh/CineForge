@@ -4,7 +4,7 @@ int main(){
  auto r=default_capabilities();MovieIR m;m.actors={{"a",{0,0,0}}};
  r.add("custom_move",[](const ActionIR& a,MovieIR& m){m.moves.push_back({a.actor,a.begin,a.end,a.destination});});
  r.expand({"custom_move","a",0,30,{2,0,0}},m);
- if(compile_movie(m).back().actors[0].position.x!=2||r.names().size()!=8)return 1;
+ if(compile_movie(m).back().actors[0].position.x!=2||r.names().size()!=12)return 1;
  r.expand({"face","a",30,60,{1.5,0,0}},m);
  r.expand({"wave","a",30,60,{0,0,0}},m);
  auto frames=compile_movie(m);

@@ -98,7 +98,7 @@ inline MovieIR route_movie(MovieIR movie,const Navigator& nav){
   for(unsigned i=1;i<=count;++i){
    cumulative+=planar_distance(path[i-1],path[i]);
    unsigned end=i==count?m.end:std::clamp(m.begin+static_cast<unsigned>(std::round(duration*cumulative/total)),previous+1,m.end-(count-i));
-   movie.moves.push_back({m.actor,previous,end,path[i]});previous=end;
+   movie.moves.push_back({m.actor,previous,end,path[i],m.style});previous=end;
   }
  }
  validate(movie);return movie;

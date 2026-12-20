@@ -107,7 +107,7 @@ public:
  cineforge::MovieIR m; m.version=number(doc["version"]);m.fps=number(doc["fps"]);m.ticks=number(doc["ticks"]);
  if(doc["actors"].get_type()!=Variant::ARRAY||doc["actions"].get_type()!=Variant::ARRAY)return out;
  Array actors=doc["actors"],actions=doc["actions"];if(actors.size()>64||actions.size()>10000||m.ticks>18000)return out;
- for(int i=0;i<actors.size();++i){if(actors[i].get_type()!=Variant::DICTIONARY)return out;Dictionary a=actors[i];auto flag=[&](const char* key){if(!a.has(key))return false;if(a[key].get_type()!=Variant::BOOL)throw std::invalid_argument("actor flag");return bool(a[key]);};m.actors.push_back({str(a["id"]),vec(a["start"]),flag("sword"),flag("zombie")});}
+ for(int i=0;i<actors.size();++i){if(actors[i].get_type()!=Variant::DICTIONARY)return out;Dictionary a=actors[i];auto flag=[&](const char* key){if(!a.has(key))return false;if(a[key].get_type()!=Variant::BOOL)throw std::invalid_argument("actor flag");return bool(a[key]);};m.actors.push_back({str(a["id"]),vec(a["start"]),flag("sword"),flag("zombie"),flag("downed")});}
  auto registry=cineforge::default_capabilities();
  for(int i=0;i<actions.size();++i){if(actions[i].get_type()!=Variant::DICTIONARY)return out;Dictionary a=actions[i];registry.expand({str(a["kind"]),str(a["actor"]),number(a["begin"]),number(a["end"]),vec(a["destination"]),a.has("target")?str(a["target"]):std::string{}},m);}
  std::vector<cineforge::ObjectIR> objects;

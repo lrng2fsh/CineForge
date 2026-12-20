@@ -31,9 +31,10 @@ The engine supports voxel forest, village, mountain, river and interior stages, 
 Use Scene in village named haven at dusk. (or forest, mountain, river, interior; name optional; day, dawn, dusk, night; optional with fog). A new location resets stage positions. Repeat the same name and biome to revisit its deterministic geometry. Next scene inherits the current location and lighting.
 Declare named actors first, e.g. A zombie named Zed. A villager named Ada.
 Use only these sentence forms (A/B are single-word actor names or roles):
-A meets B. A approaches B. A faces B. A walks left. A walks right.
-A waves. A waits. A says "dialogue". Next scene.
+A meets B. A approaches B. A faces B. A walks left. A walks right. A runs left. A runs right.
+A jumps. A falls. A recovers. A waves. A waits. A says "dialogue". Next scene.
 A draws a sword. A strikes B. A blocks B. A dodges B.
+After A falls the actor stays non-graphically downed and cannot move, jump, gesture or fight until a later A recovers.
 For combat, first arrange A meets B so they are close. A blocks B or A dodges B means B attacks and A defends in the same beat.
 Actions run sequentially; movement is along a short horizontal stage; never cross another actor.
 One sentence per action, separate by periods or newlines. Use double quotes for dialogue.

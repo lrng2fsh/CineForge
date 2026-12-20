@@ -1,0 +1,126 @@
+{
+    "id":  "motion-demo",
+    "location":  "forest",
+    "world":  {
+                  "biome":  "forest",
+                  "seed":  42,
+                  "time":  "day",
+                  "fog":  false
+              },
+    "version":  1,
+    "fps":  30,
+    "ticks":  299,
+    "navigation":  true,
+    "dialogue_mode":  "bubbles",
+    "actors":  [
+                   {
+                       "id":  "hero",
+                       "start":  [
+                                     0,
+                                     0,
+                                     0
+                                 ]
+                   }
+               ],
+    "actions":  [
+                    {
+                        "kind":  "face",
+                        "actor":  "hero",
+                        "begin":  0,
+                        "end":  49,
+                        "destination":  [
+                                            -1.570796327,
+                                            0,
+                                            0
+                                        ]
+                    },
+                    {
+                        "kind":  "run",
+                        "actor":  "hero",
+                        "begin":  0,
+                        "end":  49,
+                        "destination":  [
+                                            -2,
+                                            0,
+                                            0
+                                        ]
+                    },
+                    {
+                        "kind":  "jump",
+                        "actor":  "hero",
+                        "begin":  49,
+                        "end":  79,
+                        "destination":  [
+                                            0,
+                                            0,
+                                            0
+                                        ]
+                    },
+                    {
+                        "kind":  "fall",
+                        "actor":  "hero",
+                        "begin":  99,
+                        "end":  123,
+                        "destination":  [
+                                            0,
+                                            0,
+                                            0
+                                        ]
+                    },
+                    {
+                        "kind":  "recover",
+                        "actor":  "hero",
+                        "begin":  149,
+                        "end":  173,
+                        "destination":  [
+                                            0,
+                                            0,
+                                            0
+                                        ]
+                    },
+                    {
+                        "kind":  "wave",
+                        "actor":  "hero",
+                        "begin":  199,
+                        "end":  249,
+                        "destination":  [
+                                            0,
+                                            0,
+                                            0
+                                        ]
+                    }
+                ],
+    "dialogue":  [
+                     {
+                         "actor":  "hero",
+                         "begin":  249,
+                         "end":  299,
+                         "text":  "Still standing."
+                     }
+                 ],
+    "appearances":  {
+                        "hero":  {
+                                     "skin":  [
+                                                  0.65,
+                                                  0.45,
+                                                  0.32
+                                              ],
+                                     "shirt":  [
+                                                   0.18,
+                                                   0.35,
+                                                   0.85
+                                               ],
+                                     "pants":  [
+                                                   0.2,
+                                                   0.2,
+                                                   0.25
+                                               ],
+                                     "hair":  [
+                                                  0.15,
+                                                  0.1,
+                                                  0.06
+                                              ],
+                                     "build":  1
+                                 }
+                    }
+}

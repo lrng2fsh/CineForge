@@ -87,7 +87,7 @@ int main(){try{
 
  // Existing timeline behavior and generic channels are preserved together.
  {
-  MovieIR m;m.ticks=40;m.actors={{"a",{0,0,0}},{"b",{2,0,0}}};
+  MovieIR m;m.ticks=40;m.actors={{"a",{0,0,0}},{"b",{3,0,0}}};
   m.moves={{"a",0,30,{2,0,0}}};
   m.poses={{"a","wave",10,20,{0,0,0}}};
   auto first=compile_movie(m),second=compile_movie(m);
