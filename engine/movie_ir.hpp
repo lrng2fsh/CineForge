@@ -16,7 +16,7 @@ struct AirIR { std::string actor,kind; unsigned begin,end; };
 struct MovieIR { unsigned version=1,fps=30,ticks=120; std::vector<ActorIR> actors; std::vector<MoveIR> moves; std::vector<PoseIR> poses; std::vector<CombatIR> combat{}; std::vector<AirIR> air{}; };
 struct ActorSample {
  std::string id; Vec3 position; double gait; double yaw=0,wave=0; bool sword=false,zombie=false;
- double swing=0,guard=0,dodge=0,reaction=0,draw=0;
+ double swing=0,guard=0,dodge=0,reaction=0,draw=0,advance=0;
  PoseChannels pose{};
  bool running=false,jumping=false,downed=false;
  std::string attachment="none";
@@ -147,6 +147,49 @@ inline void validate(const MovieIR& m){
  }
 }
 namespace detail {
+inline double combat_smooth(double u){u=std::clamp(u,0.0,1.0);return u*u*(3.0-2.0*u);}
+// Authored exchange phase curves: anticipation, fast strike/contact, readable
+// follow-through/recoil and a settle that reaches exact zero at the window end.
+inline double attack_swing_phase(double u){
+ u=std::clamp(u,0.0,1.0);
+ if(u<0.30)return combat_smooth(u/0.30);
+ if(u<0.38)return 1.0;
+ if(u<0.48){double p=(u-0.38)/0.10;return 1.0-2.0*(p*p);}
+ if(u<0.60)return -1.0;
+ return -(1.0-combat_smooth((u-0.60)/0.40));
+}
+inline double attack_advance_phase(double u,double lunge){
+ lunge=std::max(0.0,lunge);
+ if(lunge<=0.0)return 0.0;
+ double back=std::min(0.03,lunge*0.25);
+ u=std::clamp(u,0.0,1.0);
+ if(u<0.30)return -back*combat_smooth(u/0.30);
+ if(u<0.42)return -back+(lunge+back)*combat_smooth((u-0.30)/0.12);
+ if(u<0.52)return lunge;
+ if(u<0.78)return lunge*(1.0-combat_smooth((u-0.52)/0.26));
+ return 0.0;
+}
+inline double guard_phase(double u){
+ u=std::clamp(u,0.0,1.0);
+ if(u<0.05)return 0.0;
+ if(u<0.24)return combat_smooth((u-0.05)/0.19);
+ if(u<0.62)return 1.0;
+ return 1.0-combat_smooth((u-0.62)/0.38);
+}
+inline double dodge_phase(double u){
+ u=std::clamp(u,0.0,1.0);
+ if(u<0.12)return 0.0;
+ if(u<0.36)return combat_smooth((u-0.12)/0.24);
+ if(u<0.56)return 1.0;
+ return 1.0-combat_smooth((u-0.56)/0.44);
+}
+inline double reaction_phase(double u){
+ u=std::clamp(u,0.0,1.0);
+ if(u<0.44)return 0.0;
+ if(u<0.52)return combat_smooth((u-0.44)/0.08);
+ if(u<0.66)return 1.0;
+ return 1.0-combat_smooth((u-0.66)/0.34);
+}
 inline PoseChannels compose_legacy_pose(const ActorSample& s,const PoseLayer* airborne=nullptr,const PoseLayer* defeat=nullptr,const PoseLayer* look=nullptr,const PoseLayer* expression=nullptr){
  PoseCompositor layers;
  const bool zombie=s.zombie;
@@ -187,7 +230,7 @@ inline PoseChannels compose_legacy_pose(const ActorSample& s,const PoseLayer* ai
   gesture.pose[PoseChannel::LeftArmPitch]=-s.wave;
   layers.apply(gesture);
  }
- double left_arm_roll=0.0,right_arm_roll=0.0,root_x=0.0;
+ double left_arm_roll=0.0,right_arm_roll=0.0,root_x=0.0,root_z=s.advance;
  const bool swing=std::abs(s.swing)>0.001;
  if(s.sword)right_arm-=0.25;
  if(swing){
@@ -199,21 +242,26 @@ inline PoseChannels compose_legacy_pose(const ActorSample& s,const PoseLayer* ai
  if(s.guard>0){
   left_arm=-1.45*s.guard;right_arm=-1.45*s.guard;
   left_arm_roll=0.35*s.guard;right_arm_roll=-0.35*s.guard;
+  left_leg-=0.22*s.guard;right_leg+=0.18*s.guard;
+  root_z-=0.03*s.guard;
  }
  if(s.dodge>0){
-  torso_roll+=0.42*s.dodge;root_x+=0.22*s.dodge;
+  torso_roll+=0.42*s.dodge;root_x+=0.22*s.dodge;root_z-=0.04*s.dodge;
   left_leg-=0.25*s.dodge;right_leg+=0.25*s.dodge;
  }
  if(s.reaction>0){
   torso_pitch-=0.45*s.reaction;left_arm-=0.55*s.reaction;right_arm-=0.55*s.reaction;
+  left_leg+=0.16*s.reaction;right_leg-=0.16*s.reaction;
+  root_z-=0.10*s.reaction;
  }
- if(s.sword||swing||s.draw>0||s.guard>0||s.dodge>0||s.reaction>0){
+ if(s.sword||swing||s.draw>0||s.guard>0||s.dodge>0||s.reaction>0||std::abs(s.advance)>0.001){
   PoseLayer combat;
   combat.kind=PoseLayerKind::Combat;combat.source="combat_or_equipment";
-  combat.mask=pose_mask({PoseChannel::RootX,PoseChannel::TorsoPitch,PoseChannel::TorsoRoll,
+  combat.mask=pose_mask({PoseChannel::RootX,PoseChannel::RootZ,PoseChannel::TorsoPitch,PoseChannel::TorsoRoll,
    PoseChannel::LeftArmPitch,PoseChannel::LeftArmRoll,PoseChannel::RightArmPitch,PoseChannel::RightArmRoll,
    PoseChannel::LeftLegPitch,PoseChannel::LeftLegRoll,PoseChannel::RightLegPitch,PoseChannel::RightLegRoll});
   combat.pose[PoseChannel::RootX]=root_x;
+  combat.pose[PoseChannel::RootZ]=root_z;
   combat.pose[PoseChannel::TorsoPitch]=torso_pitch;
   combat.pose[PoseChannel::TorsoRoll]=torso_roll;
   combat.pose[PoseChannel::LeftArmPitch]=left_arm;
@@ -270,6 +318,8 @@ inline std::vector<SceneSample> compile_movie(const MovieIR& m){
  };
  constexpr double pi=3.141592653589793;
  auto pulse=[&](double u){return std::sin(pi*std::clamp(u,0.0,1.0));};
+ struct FacingLock { std::string actor; unsigned base=0,begin=0,end=0; double yaw=0; };
+ std::vector<FacingLock> facingLocks;
  for(auto& c:combat){
   unsigned duration=c.end-c.begin;
   if(c.kind=="draw_sword"){
@@ -284,17 +334,33 @@ inline std::vector<SceneSample> compile_movie(const MovieIR& m){
   auto& a=sample(c.begin,attacker);auto& b=sample(c.begin,defender);
   double distance=std::hypot(a.position.x-b.position.x,a.position.z-b.position.z);
   if(distance<0.8||distance>1.6||std::abs(a.position.y-b.position.y)>0.1)throw std::invalid_argument("combat actors must be 0.8-1.6 units apart on the same level");
+  // Forward lunge is a bounded visual root offset that never closes the valid
+  // ground separation below 0.8 units; ground positions stay stationary.
+  double lunge=std::min(0.12,std::max(0.0,distance-0.8)*0.5);
   double yaw=std::atan2(b.position.x-a.position.x,b.position.z-a.position.z);
+  double defenderYaw=std::atan2(a.position.x-b.position.x,a.position.z-b.position.z);
   for(unsigned t=c.begin;t<c.end;++t){
    double u=double(t-c.begin)/duration;
    auto& x=sample(t,attacker);auto& y=sample(t,defender);
-   x.yaw=yaw;y.yaw=std::atan2(a.position.x-b.position.x,a.position.z-b.position.z);
-   // Windup, forward stroke, recovery. Impact reaction only on a landed strike.
-   x.swing=u<0.35?pulse(u/0.70):u<0.60?1.0-2.0*(u-0.35)/0.25:-1.0*(1.0-(u-0.60)/0.40);
-   if(c.kind=="block")y.guard=pulse(u);
-   else if(c.kind=="dodge")y.dodge=pulse(u);
-   else if(u>=0.55)y.reaction=pulse((u-0.55)/0.45);
+   x.yaw=yaw;y.yaw=defenderYaw;
+   x.swing=detail::attack_swing_phase(u);
+   x.advance=detail::attack_advance_phase(u,lunge);
+   if(c.kind=="block")y.guard=detail::guard_phase(u);
+   else if(c.kind=="dodge")y.dodge=detail::dodge_phase(u);
+   else y.reaction=detail::reaction_phase(u);
   }
+  facingLocks.push_back({attacker,c.begin,c.begin,c.end,yaw});
+  facingLocks.push_back({defender,c.begin,c.begin,c.end,defenderYaw});
+ }
+ // Combat facing persists after an exchange until a newer explicit facing or
+ // movement event starts, so actors do not snap back to a stale direction.
+ for(auto& lock:facingLocks){
+  unsigned release=m.ticks+1;
+  for(auto& q:m.poses)if(q.actor==lock.actor&&q.kind=="face"&&q.begin>lock.base)release=std::min(release,q.begin);
+  for(auto& mv:m.moves)if(mv.actor==lock.actor&&mv.begin>lock.base)release=std::min(release,mv.begin);
+  for(auto& other:facingLocks)if(&other!=&lock&&other.actor==lock.actor&&other.base>lock.base)release=std::min(release,other.begin);
+  unsigned to=std::min(release,static_cast<unsigned>(out.size()));
+  for(unsigned t=lock.end;t<to;++t)sample(t,lock.actor).yaw=lock.yaw;
  }
  std::map<std::string,std::vector<AirIR>> airByActor;
  for(auto& e:m.air)airByActor[e.actor].push_back(e);

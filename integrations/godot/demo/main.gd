@@ -70,10 +70,12 @@ func _ready():
 		var sword: Node3D = null
 		var head_pivot: Node3D = null
 		var head_rig: Dictionary = {}
+		var skin_color := Color(0.65, 0.45, 0.32)
 		for i in blocks.size():
 			var b: Dictionary = blocks[i]
 			var color: Color = b.color
 			if i == 0:
+				skin_color = color
 				# Head, hair and face features share a neck pivot so yaw/pitch/roll
 				# keep eyes, brows and mouth anchored.
 				head_pivot = Node3D.new()
@@ -93,12 +95,21 @@ func _ready():
 				pivot.position = b.center + Vector3(0,b.size.y/2,0)
 				box(pivot,b.size,Vector3(0,-b.size.y/2,0),color,"cloth")
 				limbs.append(pivot)
-				if i == 3:
+				if i == 2:
+					combat_rig.register_rig_node(actor, "left_arm", pivot)
+					combat_rig.register_hand(actor, pivot, b.size, visuals, skin_color, "left_hand")
+				elif i == 3:
+					combat_rig.register_rig_node(actor, "right_arm", pivot)
+					var hand: Node3D = combat_rig.register_hand(actor, pivot, b.size, visuals, skin_color, "right_hand")
 					# Only allocate a weapon mesh if this actor ever equips one.
 					for frame in frames:
 						if bool(frame.actors[j].get("sword", false)):
-							sword = combat_rig.make_sword(visuals, pivot, b.size.y)
+							sword = combat_rig.make_sword(visuals, hand, b.size.y)
 							break
+				elif i == 4:
+					combat_rig.register_rig_node(actor, "left_leg", pivot)
+				elif i == 5:
+					combat_rig.register_rig_node(actor, "right_leg", pivot)
 			else:
 				box(actor,b.size,b.center,color,"cloth")
 		if head_pivot != null:

@@ -77,7 +77,9 @@ func _run():
 		var limb := Node3D.new()
 		actor.add_child(limb)
 		limbs.append(limb)
-	var sword: Node3D = rig.make_sword(style, limbs[1], 0.54)
+	var arm_size := Vector3(0.27, 0.54, 0.27)
+	var hand: Node3D = rig.register_hand(actor, limbs[1], arm_size, style, Color(0.65, 0.45, 0.32), "right_hand")
+	var sword: Node3D = rig.make_sword(style, hand, arm_size.y)
 	var sample := {"position": Vector3.ZERO, "yaw": 0.0, "gait": 0.0, "wave": 0.0, "sword": true, "swing": 0.9}
 	rig.apply(actor, limbs, sword, sample)
 	if not sword.visible or sword.get_child_count() != 4 or limbs[1].rotation.x > -1.0:
@@ -113,6 +115,27 @@ func _run():
 		push_error("Generic pose channel mapping failed")
 		quit(13)
 		return
+	if sword.get_parent() != hand or hand.get_parent() != limbs[1] or sword.global_position.distance_to(hand.global_position) > 0.2:
+		push_error("Hand attachment rig mapping failed")
+		quit(22)
+		return
+	# Rotating the arm moves the hand socket and its attached sword together.
+	var hand_before: Vector3 = hand.global_position
+	var sword_before: Vector3 = sword.global_position
+	var follow := posed.duplicate(true)
+	follow["pose"]["right_arm_pitch"] = -1.5
+	rig.apply(actor, limbs, sword, follow)
+	if sword.get_parent() != hand or hand.global_position.distance_to(hand_before) < 0.05 or sword.global_position.distance_to(sword_before) < 0.05 or sword.global_position.distance_to(hand.global_position) > 0.2:
+		push_error("Sword did not follow hand socket")
+		quit(23)
+		return
+	# A stale/wrong parent is repaired through the attached actor's rig map.
+	sword.reparent(actor, false)
+	rig.apply(actor, limbs, sword, posed)
+	if sword.get_parent() != hand or not sword.visible:
+		push_error("Attachment rig reattachment failed")
+		quit(24)
+		return
 	# Head pivot, face features, gaze/blink and expression channels, with speech
 	# openness independent from expression.
 	var eye0: MeshInstance3D = face_rig["eye_whites"][0]
@@ -145,7 +168,7 @@ func _run():
 	var neutral_sample := {"position": Vector3(1, 0, 2), "attachment": "none", "pose": {}}
 	rig.apply(actor, limbs, sword, neutral_sample)
 	dialogue.advance(20)
-	if actor.position.distance_to(Vector3(1, 0, 2)) > 0.0001 or actor.rotation.length() > 0.0001 or limbs[0].rotation.length() > 0.0001 or limbs[1].rotation.length() > 0.0001 or sword.visible:
+	if actor.position.distance_to(Vector3(1, 0, 2)) > 0.0001 or actor.rotation.length() > 0.0001 or limbs[0].rotation.length() > 0.0001 or limbs[1].rotation.length() > 0.0001 or sword.visible or sword.get_parent() != hand or sword.position.distance_to(sword.get_meta("grip_offset")) > 0.0001:
 		push_error("Generic pose reset failed")
 		quit(14)
 		return

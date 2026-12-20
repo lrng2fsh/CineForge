@@ -1,0 +1,176 @@
+﻿{
+    "scenes":  [
+                   {
+                       "version":  1,
+                       "fps":  30,
+                       "ticks":  120,
+                       "actors":  [
+                                      {
+                                          "id":  "blue",
+                                          "start":  [
+                                                        -3,
+                                                        0,
+                                                        0
+                                                    ]
+                                      },
+                                      {
+                                          "id":  "red",
+                                          "start":  [
+                                                        3,
+                                                        0,
+                                                        0
+                                                    ]
+                                      }
+                                  ],
+                       "actions":  [
+                                       {
+                                           "kind":  "move",
+                                           "actor":  "blue",
+                                           "begin":  0,
+                                           "end":  84,
+                                           "destination":  [
+                                                               -0.4,
+                                                               0,
+                                                               0
+                                                           ]
+                                       },
+                                       {
+                                           "kind":  "move",
+                                           "actor":  "red",
+                                           "begin":  0,
+                                           "end":  84,
+                                           "destination":  [
+                                                               0.4,
+                                                               0,
+                                                               0
+                                                           ]
+                                       },
+                                       {
+                                           "kind":  "face",
+                                           "actor":  "blue",
+                                           "begin":  84,
+                                           "end":  120,
+                                           "destination":  [
+                                                               1.570796,
+                                                               0,
+                                                               0
+                                                           ]
+                                       },
+                                       {
+                                           "kind":  "wave",
+                                           "actor":  "blue",
+                                           "begin":  84,
+                                           "end":  120,
+                                           "destination":  [
+                                                               0,
+                                                               0,
+                                                               0
+                                                           ]
+                                       }
+                                   ],
+                       "objects":  [
+
+                                   ],
+                       "object_events":  [
+
+                                         ],
+                       "dialogue_mode":  "bubbles",
+                       "dialogue":  [
+                                        {
+                                            "actor":  "blue",
+                                            "begin":  55,
+                                            "end":  90,
+                                            "text":  "A zombie! Stay back!",
+                                            "translations":  {
+                                                                 "es":  "Â¡Entrega para ti!",
+                                                                 "fr":  "Une livraison pour vous !",
+                                                                 "hmn":  "Muaj khoom xa tuaj rau koj!"
+                                                             }
+                                        },
+                                        {
+                                            "actor":  "red",
+                                            "begin":  90,
+                                            "end":  120,
+                                            "text":  "Grrrr!",
+                                            "translations":  {
+                                                                 "es":  "Â¡Gracias!",
+                                                                 "fr":  "Merci !",
+                                                                 "hmn":  "Ua tsaug!"
+                                                             }
+                                        }
+                                    ],
+                       "language":  "en",
+                       "set_assets":  [
+                                          {
+                                              "kind":  "house",
+                                              "position":  [
+                                                               -5,
+                                                               0,
+                                                               -5
+                                                           ],
+                                              "scale":  1.5,
+                                              "color":  [
+                                                            0.7,
+                                                            0.55,
+                                                            0.35
+                                                        ]
+                                          },
+                                          {
+                                              "kind":  "table",
+                                              "position":  [
+                                                               3,
+                                                               0,
+                                                               -2
+                                                           ],
+                                              "scale":  1,
+                                              "color":  [
+                                                            0.45,
+                                                            0.25,
+                                                            0.12
+                                                        ]
+                                          },
+                                          {
+                                              "kind":  "chair",
+                                              "position":  [
+                                                               4,
+                                                               0,
+                                                               -2
+                                                           ],
+                                              "scale":  1,
+                                              "yaw":  1.57,
+                                              "color":  [
+                                                            0.45,
+                                                            0.25,
+                                                            0.12
+                                                        ]
+                                          }
+                                      ],
+                       "appearances":  {
+                                           "red":  {
+                                                       "skin":  [
+                                                                    0.25,
+                                                                    0.65,
+                                                                    0.25
+                                                                ],
+                                                       "shirt":  [
+                                                                     0.25,
+                                                                     0.35,
+                                                                     0.2
+                                                                 ]
+                                                   },
+                                           "blue":  {
+                                                        "skin":  [
+                                                                     0.85,
+                                                                     0.65,
+                                                                     0.45
+                                                                 ],
+                                                        "shirt":  [
+                                                                      0.25,
+                                                                      0.35,
+                                                                      0.8
+                                                                  ]
+                                                    }
+                                       }
+                   }
+               ]
+}

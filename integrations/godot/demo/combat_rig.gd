@@ -1,10 +1,59 @@
 extends RefCounted
+# Canonical rig mapping helpers. Props are parented to named hand sockets and
+# resolved through the actor's rig_map instead of attaching to arbitrary joints.
+func register_rig_node(actor: Node3D, key: String, node: Node3D) -> void:
+	var rig: Dictionary = actor.get_meta("rig_map", {})
+	rig[key] = node
+	actor.set_meta("rig_map", rig)
+
+func register_hand(actor: Node3D, arm: Node3D, arm_size: Vector3, visuals, skin: Color, key: String = "right_hand") -> Node3D:
+	var hand := Node3D.new()
+	hand.name = "Hand" + ("R" if key == "right_hand" else "L")
+	arm.add_child(hand)
+	# Socket sits at the end of the arm block; the hand mesh is visual only.
+	hand.position = Vector3(0.0, -arm_size.y + minf(0.07, arm_size.y * 0.13), 0.02)
+	var hand_size := Vector3(arm_size.x * 0.95, minf(0.12, arm_size.y * 0.22), arm_size.z * 1.04)
+	visuals.box(hand, hand_size, Vector3.ZERO, skin, "skin")
+	register_rig_node(actor, key, hand)
+	return hand
+
+func resolve_attachment_socket(actor: Node3D, attachment: String) -> Node3D:
+	if attachment.is_empty() or attachment == "none":
+		return null
+	var rig: Dictionary = actor.get_meta("rig_map", {})
+	var key: String = "right_hand" if attachment == "sword" else attachment
+	if rig.has(key) and rig[key] is Node3D:
+		return rig[key]
+	return null
+
+func apply_attachment(actor: Node3D, sword: Node3D, attachment: String) -> void:
+	if sword == null:
+		return
+	var grip: Vector3 = sword.get_meta("grip_offset", Vector3.ZERO)
+	sword.position = grip
+	sword.rotation = Vector3.ZERO
+	if attachment != "sword":
+		sword.visible = false
+		return
+	var socket: Node3D = resolve_attachment_socket(actor, attachment)
+	if socket == null:
+		push_error("Missing attachment socket for: " + attachment)
+		sword.visible = false
+		return
+	if sword.get_parent() != socket:
+		sword.reparent(socket, false)
+		sword.position = grip
+		sword.rotation = Vector3.ZERO
+	sword.visible = true
+
 # Primitive original voxel sword: grip, crossguard, blade and inset highlight.
-func make_sword(visuals, arm: Node3D, length: float) -> Node3D:
+func make_sword(visuals, hand: Node3D, length: float) -> Node3D:
 	var sword := Node3D.new()
 	sword.name = "VoxelSword"
-	arm.add_child(sword)
-	sword.position = Vector3(0, -length + 0.12, 0.10)
+	hand.add_child(sword)
+	sword.set_meta("grip_offset", Vector3(0.0, 0.04, 0.03))
+	sword.set_meta("arm_length", length)
+	sword.position = sword.get_meta("grip_offset")
 	visuals.box(sword, Vector3(0.09,0.19,0.09), Vector3(0,0,0), Color(0.24,0.15,0.09), "wood")
 	visuals.box(sword, Vector3(0.26,0.07,0.11), Vector3(0,-0.11,0), Color(0.78,0.56,0.20), "solid")
 	visuals.box(sword, Vector3(0.14,0.55,0.07), Vector3(0,-0.42,0), Color(0.70,0.78,0.84), "solid")
@@ -85,7 +134,7 @@ func apply_pose_channels(actor: Node3D, limbs: Array, sword: Node3D, sample: Dic
 		limbs[3].rotation = Vector3(float(pose.get("right_leg_pitch", 0.0)), 0.0, float(pose.get("right_leg_roll", 0.0)))
 	if sword != null:
 		var attachment: String = str(sample.get("attachment", "sword" if bool(sample.get("sword", false)) else "none"))
-		sword.visible = attachment == "sword"
+		apply_attachment(actor, sword, attachment)
 
 func apply(actor: Node3D, limbs: Array, sword: Node3D, sample: Dictionary) -> void:
 	if sample.has("pose") and sample["pose"] is Dictionary:
@@ -116,8 +165,9 @@ func apply(actor: Node3D, limbs: Array, sword: Node3D, sample: Dictionary) -> vo
 		actor.rotation.z = gait * 0.12
 	limbs[0].rotation.x -= float(sample.get("wave", 0.0))
 	if sword != null:
-		sword.visible = bool(sample.get("sword", false))
-		if sword.visible:
+		var attachment: String = str(sample.get("attachment", "sword" if bool(sample.get("sword", false)) else "none"))
+		apply_attachment(actor, sword, attachment)
+		if attachment == "sword":
 			limbs[1].rotation.x -= 0.25
 	if absf(swing) > 0.001:
 		limbs[1].rotation.x = -1.8 * maxf(swing, 0.0) - 1.15 * maxf(-swing, 0.0)
