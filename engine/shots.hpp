@@ -17,7 +17,13 @@ inline void direct_shots(std::vector<SceneSample>& frames,std::vector<ShotIR> sh
  if(a==f.actors.end())throw std::invalid_argument("shot actor");
  double distance=s.kind=="medium"?3.0:1.8;
  f.target={a->position.x,a->position.y+(s.kind=="medium"?1.0:1.55),a->position.z};
- f.camera={f.target.x+distance*0.3,f.target.y+0.15,f.target.z+distance};
+ // Frame non-wide shots from in front of the actor's facing direction with a
+ // slight three-quarter offset, so faces/expressions stay readable.
+ double yaw=a->yaw;
+ double side=distance*0.3;
+ f.camera={f.target.x+std::sin(yaw)*distance+std::cos(yaw)*side,
+           f.target.y+0.15,
+           f.target.z+std::cos(yaw)*distance-std::sin(yaw)*side};
  }
  if(s.blend&&t-s.begin<s.blend){
  double u=double(t-s.begin+1)/s.blend;u=u*u*(3-2*u);

@@ -68,10 +68,26 @@ func _ready():
 		actors.append(actor)
 		var limbs: Array[Node3D] = []
 		var sword: Node3D = null
+		var head_pivot: Node3D = null
+		var head_rig: Dictionary = {}
 		for i in blocks.size():
 			var b: Dictionary = blocks[i]
 			var color: Color = b.color
-			if i >= 2 and i < 6:
+			if i == 0:
+				# Head, hair and face features share a neck pivot so yaw/pitch/roll
+				# keep eyes, brows and mouth anchored.
+				head_pivot = Node3D.new()
+				head_pivot.name = "HeadPivot"
+				actor.add_child(head_pivot)
+				head_pivot.position = b.center + Vector3(0, -b.size.y / 2.0, 0)
+				box(head_pivot, b.size, b.center - head_pivot.position, color, "skin")
+				head_rig = {"center": b.center - head_pivot.position, "size": b.size}
+			elif i == 6:
+				if head_pivot != null:
+					box(head_pivot, b.size, b.center - head_pivot.position, color, "wood")
+				else:
+					box(actor, b.size, b.center, color, "wood")
+			elif i >= 2 and i < 6:
 				var pivot := Node3D.new()
 				actor.add_child(pivot)
 				pivot.position = b.center + Vector3(0,b.size.y/2,0)
@@ -84,9 +100,13 @@ func _ready():
 							sword = combat_rig.make_sword(visuals, pivot, b.size.y)
 							break
 			else:
-				var surface := "skin" if i == 0 else ("wood" if i == 6 else "cloth")
-				box(actor,b.size,b.center,color,surface)
-		visuals.add_face(actor, blocks[0])
+				box(actor,b.size,b.center,color,"cloth")
+		if head_pivot != null:
+			var face = visuals.add_face(head_pivot, head_rig)
+			actor.set_meta("head_pivot", head_pivot)
+			actor.set_meta("face_rig", face.get_meta("face_rig"))
+			actor.set_meta("face_root", face)
+			actor.set_meta("face_mouth", head_pivot.get_meta("face_mouth"))
 		rigs.append(limbs)
 		swords.append(sword)
 	add_child(dialogue)

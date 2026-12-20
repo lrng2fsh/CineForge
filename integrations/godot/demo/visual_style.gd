@@ -68,23 +68,69 @@ func box(parent: Node3D, size: Vector3, center: Vector3, color: Color, surface: 
 	instance.position = center
 	return instance
 
-func add_face(actor: Node3D, head: Dictionary) -> Node3D:
-	# The native timeline defines local +Z as the forward direction.
+func add_face(parent: Node3D, head: Dictionary) -> Node3D:
+	# The native timeline defines local +Z as the forward direction. `parent` is
+	# the head pivot so eyes, brows, mouth and hair stay anchored and rotate
+	# together; `head.center` is local to that pivot.
 	var center: Vector3 = head.center
 	var size: Vector3 = head.size
 	var face := Node3D.new()
 	face.name = "CineForgeFace"
-	actor.add_child(face)
+	parent.add_child(face)
 	face.position = center + Vector3(0, 0, size.z * 0.5 + 0.012)
+	var eye_y: float = size.y * 0.12
+	var eye_w: float = size.x * 0.20
+	var eye_h: float = size.y * 0.18
+	var whites: Array = []
+	var pupils: Array = []
+	var brows: Array = []
 	for side in [-1.0, 1.0]:
 		var x: float = side * size.x * 0.23
-		var eye := box(face, Vector3(size.x * 0.20, size.y * 0.18, 0.012),
-			Vector3(x, size.y * 0.12, 0), Color(0.96, 0.94, 0.83))
+		var eye := box(face, Vector3(eye_w, eye_h, 0.012),
+			Vector3(x, eye_y, 0), Color(0.96, 0.94, 0.83))
 		eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		eye.set_meta("base_pos", eye.position)
+		eye.set_meta("base_scale", eye.scale)
+		whites.append(eye)
 		var pupil := box(face, Vector3(size.x * 0.085, size.y * 0.14, 0.012),
-			Vector3(x, size.y * 0.12, 0.012), Color(0.10, 0.16, 0.22))
+			Vector3(x, eye_y, 0.012), Color(0.10, 0.16, 0.22))
 		pupil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	actor.set_meta("mouth_anchor", face.position + Vector3(0, -size.y * 0.22, 0))
+		pupil.set_meta("base_pos", pupil.position)
+		pupil.set_meta("base_scale", pupil.scale)
+		pupils.append(pupil)
+		var brow := box(face, Vector3(size.x * 0.24, size.y * 0.055, 0.012),
+			Vector3(x, eye_y + size.y * 0.17, 0.006), Color(0.12, 0.08, 0.05))
+		brow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		brow.set_meta("base_pos", brow.position)
+		brow.set_meta("base_scale", brow.scale)
+		brows.append(brow)
+	var mouth := Node3D.new()
+	mouth.name = "CineForgeMouth"
+	face.add_child(mouth)
+	mouth.position = Vector3(0, -size.y * 0.22, 0.016)
+	var mouth_color := Color(0.12, 0.04, 0.04)
+	var mouth_center := box(mouth, Vector3(size.x * 0.18, size.y * 0.050, 0.012), Vector3.ZERO, mouth_color)
+	mouth_center.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var corners: Array = []
+	for side in [-1.0, 1.0]:
+		var corner := box(mouth, Vector3(size.x * 0.075, size.y * 0.040, 0.012),
+			Vector3(side * size.x * 0.11, 0.0, 0.0), mouth_color)
+		corner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		corner.set_meta("base_pos", corner.position)
+		corner.set_meta("base_scale", corner.scale)
+		corners.append(corner)
+	var rig := {
+		"size": size,
+		"eye_whites": whites,
+		"pupils": pupils,
+		"brows": brows,
+		"mouth": mouth,
+		"mouth_corners": corners,
+	}
+	face.set_meta("face_rig", rig)
+	parent.set_meta("face_root", face)
+	parent.set_meta("face_mouth", mouth)
+	parent.set_meta("mouth_anchor", face.position + Vector3(0, -size.y * 0.22, 0))
 	return face
 
 func add_lighting(parent: Node3D, time: String = "day", indoor: bool = false, fog: bool = false) -> WorldEnvironment:

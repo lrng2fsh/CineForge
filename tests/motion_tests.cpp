@@ -11,6 +11,7 @@ using namespace cineforge;
 static void check(bool ok,const char* message){if(!ok)throw std::runtime_error(message);}
 template<class F> void rejects(F f){try{f();}catch(const std::invalid_argument&){return;}throw std::runtime_error("invalid motion accepted");}
 static bool close(double a,double b,double eps=1e-9){return std::abs(a-b)<=eps;}
+static bool neutral_except_blink(const PoseChannels& p){for(unsigned i=0;i<kPoseChannelCount;++i){if(static_cast<PoseChannel>(i)==PoseChannel::Blink)continue;if(p.values[i]!=0.0)return false;}return true;}
 
 int main(){try{
  // Capability registry exposes the new typed motion verbs.
@@ -64,7 +65,7 @@ int main(){try{
   check(close(first[10].actors[0].pose[PoseChannel::RootY],0.0)&&close(first[40].actors[0].pose[PoseChannel::RootY],0.0),"jump endpoints on ground");
   check(apex>0.9,"jump apex");
   check(first[23].actors[0].jumping&&first[39].actors[0].downed==false,"jump flag");
-  check(first[40].actors[0].pose==PoseChannels{}&&!first[40].actors[0].jumping,"jump landing reset");
+  check(neutral_except_blink(first[40].actors[0].pose)&&!first[40].actors[0].jumping,"jump landing reset");
   // Impossible durations and conflicting actions fail clearly.
   MovieIR bad=m;bad.air={{"a","jump",10,15}};rejects([&]{compile_movie(bad);});
   bad=m;bad.air={{"a","jump",0,61}};rejects([&]{compile_movie(bad);});
@@ -83,7 +84,7 @@ int main(){try{
   check(first[19].actors[0].downed&&first[40].actors[0].downed&&first[60].actors[0].downed,"downed persists");
   check(first[39].actors[0].pose[PoseChannel::TorsoPitch]>1.3,"downed pose hold");
   check(first[60].actors[0].pose[PoseChannel::TorsoPitch]>0.1&&first[60].actors[0].pose[PoseChannel::TorsoPitch]<1.2,"recover interpolation");
-  check(!first[70].actors[0].downed&&first[70].actors[0].pose==PoseChannels{},"recovered neutral reset");
+  check(!first[70].actors[0].downed&&neutral_except_blink(first[70].actors[0].pose),"recovered neutral reset");
   check(close(first[80].actors[0].pose[PoseChannel::RootY],0.0)&&!first[80].actors[0].downed,"recovered stays up");
   for(size_t t=0;t<first.size();++t){
    auto a=first[t].actors[0];auto b=second[t].actors[0];
@@ -104,7 +105,7 @@ int main(){try{
   initial.moves={{"a",10,20,{1,0,0}}};rejects([&]{compile_movie(initial);});
   initial.moves.clear();initial.air={{"a","recover",10,30}};
   auto recovered=compile_movie(initial);
-  check(!recovered[30].actors[0].downed&&recovered[30].actors[0].pose==PoseChannels{},"initial downed recovery");
+  check(!recovered[30].actors[0].downed&&neutral_except_blink(recovered[30].actors[0].pose),"initial downed recovery");
  }
  // Obstacle routing preserves the run style and bounded navigation path.
  {

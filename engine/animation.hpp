@@ -32,6 +32,29 @@ inline PoseMask pose_mask(std::initializer_list<PoseChannel> channels){
 struct ChannelInfo {
  const char* name; double minimum, maximum;
 };
+// Semantic expression names map to bounded facial channels. "neutral" has no
+// channel (PoseChannel::Count) and resets all expression weights to zero.
+inline PoseChannel expression_channel(const std::string& name){
+ if(name=="happy")return PoseChannel::Happy;
+ if(name=="worried")return PoseChannel::Worried;
+ if(name=="angry")return PoseChannel::Angry;
+ if(name=="surprised")return PoseChannel::Surprised;
+ if(name=="sad")return PoseChannel::Sad;
+ if(name=="neutral")return PoseChannel::Count;
+ throw std::invalid_argument("unknown expression: "+name);
+}
+// Deterministic per-actor idle blink: a short 4-tick closure every 3-4 seconds
+// derived from the actor id, independent of compiler/runtime random state.
+inline double deterministic_blink(const std::string& actor,unsigned tick,unsigned fps){
+ std::uint64_t h=1469598103934665603ull;
+ for(unsigned char c:actor){h^=c;h*=1099511628211ull;}
+ unsigned period=std::max(4u,fps*3+(static_cast<unsigned>(h%static_cast<std::uint64_t>(fps+1))));
+ unsigned phase=static_cast<unsigned>((h>>16)%period);
+ unsigned local=(tick+phase)%period;
+ if(local>=4)return 0.0;
+ static constexpr double envelope[4]={0.35,1.0,1.0,0.35};
+ return envelope[local];
+}
 constexpr ChannelInfo channel_info(PoseChannel c){
  switch(c){
  case PoseChannel::RootX:return {"root_x",-5,5};
@@ -50,9 +73,9 @@ constexpr ChannelInfo channel_info(PoseChannel c){
  case PoseChannel::LeftLegRoll:return {"left_leg_roll",-3.141592653589793,3.141592653589793};
  case PoseChannel::RightLegPitch:return {"right_leg_pitch",-3.141592653589793,3.141592653589793};
  case PoseChannel::RightLegRoll:return {"right_leg_roll",-3.141592653589793,3.141592653589793};
- case PoseChannel::HeadYaw:return {"head_yaw",-3.141592653589793,3.141592653589793};
- case PoseChannel::HeadPitch:return {"head_pitch",-3.141592653589793,3.141592653589793};
- case PoseChannel::HeadRoll:return {"head_roll",-3.141592653589793,3.141592653589793};
+ case PoseChannel::HeadYaw:return {"head_yaw",-1.1,1.1};
+ case PoseChannel::HeadPitch:return {"head_pitch",-0.6,0.6};
+ case PoseChannel::HeadRoll:return {"head_roll",-0.5,0.5};
  case PoseChannel::GazeX:return {"gaze_x",-1,1};
  case PoseChannel::GazeY:return {"gaze_y",-1,1};
  case PoseChannel::Blink:return {"blink",0,1};
@@ -146,7 +169,7 @@ struct ChannelClip {
  }
 };
 
-enum class PoseLayerKind : unsigned { Locomotion=1, Facing=2, Speech=3, Gesture=4, Combat=5, Airborne=6, Defeat=7 };
+enum class PoseLayerKind : unsigned { Locomotion=1, Facing=2, Speech=3, Gesture=4, Combat=5, Airborne=6, Defeat=7, Look=8, Expression=9 };
 inline const char* pose_layer_name(PoseLayerKind kind){
  switch(kind){
  case PoseLayerKind::Locomotion:return "locomotion";
@@ -156,6 +179,8 @@ inline const char* pose_layer_name(PoseLayerKind kind){
  case PoseLayerKind::Combat:return "combat";
  case PoseLayerKind::Airborne:return "airborne";
  case PoseLayerKind::Defeat:return "defeat";
+ case PoseLayerKind::Look:return "look";
+ case PoseLayerKind::Expression:return "expression";
  }
  return "unknown";
 }
@@ -167,9 +192,11 @@ struct PoseLayer {
  bool additive=false;
  std::string source="";
 };
-// Priority order is explicit: Defeat > Airborne > Combat > Gesture > Speech >
-// Facing > Locomotion. Higher priority wins for overrides regardless of push
-// order; same-kind overlapping writes are rejected as conflicting ownership.
+// Priority order is explicit: Expression > Look > Defeat > Airborne > Combat >
+// Gesture > Speech > Facing > Locomotion. Look (head/gaze/blink) and Expression
+// own separate head/face channels, so they compose with all body layers. Higher
+// priority wins for overrides regardless of push order; same-kind overlapping
+// writes are rejected as conflicting ownership.
 // Additive layers (e.g. wave on locomotion) blend only onto lower-priority
 // channels and reject colliding same-kind owners.
 class PoseCompositor {

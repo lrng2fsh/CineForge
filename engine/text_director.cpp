@@ -36,7 +36,7 @@ std::string actor_id(std::string raw){
   throw std::invalid_argument("actor must be a single name or role: "+raw);
  return s;
 }
-struct Beat { std::string actor,verb,target,line; };
+struct Beat { std::string actor,verb,target,line; bool expression=false; };
 struct Cast { std::string id,role; };
 struct SceneBeats { std::vector<Beat> beats; std::string location="forest"; WorldRecipe world; };
 struct Parsed { std::vector<Cast> cast; std::vector<SceneBeats> scenes{1}; };
@@ -78,7 +78,7 @@ Parsed parse(std::string_view prompt){
   }
   Beat b;
   bool recognized=false;
-  for(auto verb:{" says "," approaches "," meets "," faces "," strikes "," blocks "," dodges "," draws "," walks "," runs "," jumps"," falls"," recovers"," waves"," waits"}){
+  for(auto verb:{" says "," approaches "," meets "," faces "," looks "," strikes "," blocks "," dodges "," draws "," walks "," runs "," jumps"," falls"," recovers"," waves"," waits"}){
    auto at=s.find(verb);if(at==std::string::npos)continue;
    b.actor=reference(s.substr(0,at));b.verb=trim(verb);
    auto tail=trim(original.substr(at+std::char_traits<char>::length(verb)));
@@ -90,6 +90,15 @@ Parsed parse(std::string_view prompt){
    }else if(b.verb=="approaches"||b.verb=="meets"||b.verb=="faces"||b.verb=="strikes"||b.verb=="blocks"||b.verb=="dodges"){
     b.target=reference(tail);
     if(b.target==b.actor)throw std::invalid_argument("actor cannot target itself");
+   }else if(b.verb=="looks"){
+    auto option=lower(tail);
+    if(option.starts_with("at ")){
+     b.target=reference(tail.substr(3));
+     if(b.target==b.actor)throw std::invalid_argument("actor cannot target itself");
+    }else{
+     try{(void)expression_channel(option);}catch(const std::invalid_argument&){throw std::invalid_argument("looks requires at <actor> or an expression");}
+     b.target=option;b.expression=true;
+    }
    }else if(b.verb=="draws"){
     if(lower(tail)!="sword"&&lower(tail)!="a sword")throw std::invalid_argument("draws requires sword");
    }else if(b.verb=="walks"||b.verb=="runs"){
@@ -169,10 +178,14 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
   for(auto& beat:beats){
    unsigned span=remaining/beats_left;remaining-=span;--beats_left;
    unsigned end=cursor+span;auto& pos=positions.at(beat.actor);
-   if(downed.at(beat.actor)&&beat.verb!="says"&&beat.verb!="waits"&&beat.verb!="recovers")
+   if(downed.at(beat.actor)&&beat.verb!="says"&&beat.verb!="waits"&&beat.verb!="recovers"&&beat.verb!="looks")
     throw std::invalid_argument("downed actor requires recovers before action: "+beat.actor);
    auto short_span=[&](unsigned cap){unsigned d=std::min(span,cap);return d<6?span:d;};
    if(beat.verb=="says")scene.dialogue.push_back({{cursor,end,beat.actor},beat.line});
+   else if(beat.verb=="looks"){
+    if(beat.expression)action("expression",beat.actor,cursor,end,{1,0,0},beat.target);
+    else action("gaze",beat.actor,cursor,end,{0,0,0},beat.target);
+   }
    else if(beat.verb=="waves")action("wave",beat.actor,cursor,end,{0,0,0});
    else if(beat.verb=="jumps")action("jump",beat.actor,cursor,cursor+short_span(30),{0,0,0});
    else if(beat.verb=="falls"){

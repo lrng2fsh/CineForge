@@ -1,0 +1,344 @@
+{
+    "appearances":  {
+                        "ada":  {
+                                    "skin":  [
+                                                 0.65,
+                                                 0.45,
+                                                 0.32
+                                             ],
+                                    "shirt":  [
+                                                  0.54,
+                                                  0.34,
+                                                  0.18
+                                              ],
+                                    "pants":  [
+                                                  0.2,
+                                                  0.2,
+                                                  0.25
+                                              ],
+                                    "hair":  [
+                                                 0.15,
+                                                 0.1,
+                                                 0.06
+                                             ],
+                                    "build":  1.12
+                                },
+                        "zed":  {
+                                    "skin":  [
+                                                 0.26,
+                                                 0.62,
+                                                 0.27
+                                             ],
+                                    "shirt":  [
+                                                  0.24,
+                                                  0.36,
+                                                  0.23
+                                              ],
+                                    "pants":  [
+                                                  0.25,
+                                                  0.22,
+                                                  0.19
+                                              ],
+                                    "hair":  [
+                                                 0.16,
+                                                 0.24,
+                                                 0.11
+                                             ],
+                                    "build":  1.08
+                                }
+                    },
+    "scenes":  [
+                   {
+                       "id":  "scene-1",
+                       "location":  "village",
+                       "world":  {
+                                     "biome":  "village",
+                                     "seed":  1192893027,
+                                     "time":  "day",
+                                     "fog":  false
+                                 },
+                       "version":  1,
+                       "fps":  30,
+                       "ticks":  259,
+                       "navigation":  true,
+                       "dialogue_mode":  "bubbles",
+                       "actors":  [
+                                      {
+                                          "id":  "ada",
+                                          "start":  [
+                                                        -1,
+                                                        0,
+                                                        0
+                                                    ]
+                                      },
+                                      {
+                                          "id":  "zed",
+                                          "start":  [
+                                                        1,
+                                                        0,
+                                                        0
+                                                    ],
+                                          "zombie":  true
+                                      }
+                                  ],
+                       "actions":  [
+                                       {
+                                           "kind":  "gaze",
+                                           "actor":  "ada",
+                                           "begin":  37,
+                                           "end":  74,
+                                           "destination":  [
+                                                               0,
+                                                               0,
+                                                               0
+                                                           ],
+                                           "target":  "zed"
+                                       },
+                                       {
+                                           "kind":  "expression",
+                                           "actor":  "ada",
+                                           "begin":  74,
+                                           "end":  111,
+                                           "destination":  [
+                                                               1,
+                                                               0,
+                                                               0
+                                                           ],
+                                           "target":  "happy"
+                                       },
+                                       {
+                                           "kind":  "expression",
+                                           "actor":  "zed",
+                                           "begin":  111,
+                                           "end":  148,
+                                           "destination":  [
+                                                               1,
+                                                               0,
+                                                               0
+                                                           ],
+                                           "target":  "surprised"
+                                       },
+                                       {
+                                           "kind":  "expression",
+                                           "actor":  "zed",
+                                           "begin":  148,
+                                           "end":  185,
+                                           "destination":  [
+                                                               1,
+                                                               0,
+                                                               0
+                                                           ],
+                                           "target":  "angry"
+                                       },
+                                       {
+                                           "kind":  "expression",
+                                           "actor":  "ada",
+                                           "begin":  185,
+                                           "end":  222,
+                                           "destination":  [
+                                                               1,
+                                                               0,
+                                                               0
+                                                           ],
+                                           "target":  "worried"
+                                       },
+                                       {
+                                           "kind":  "expression",
+                                           "actor":  "ada",
+                                           "begin":  222,
+                                           "end":  259,
+                                           "destination":  [
+                                                               1,
+                                                               0,
+                                                               0
+                                                           ],
+                                           "target":  "sad"
+                                       },
+                                       {
+                                           "kind":  "face",
+                                           "actor":  "ada",
+                                           "begin":  0,
+                                           "end":  1,
+                                           "destination":  [
+                                                               0,
+                                                               0,
+                                                               0
+                                                           ]
+                                       },
+                                       {
+                                           "kind":  "face",
+                                           "actor":  "zed",
+                                           "begin":  0,
+                                           "end":  1,
+                                           "destination":  [
+                                                               0,
+                                                               0,
+                                                               0
+                                                           ]
+                                       }
+                                   ],
+                       "dialogue":  [
+                                        {
+                                            "actor":  "ada",
+                                            "begin":  0,
+                                            "end":  37,
+                                            "text":  "Look over there!"
+                                        }
+                                    ],
+                       "shots":  [
+                                     {
+                                         "actor":  "",
+                                         "blend":  0,
+                                         "end":  74,
+                                         "kind":  "wide",
+                                         "begin":  0
+                                     },
+                                     {
+                                         "actor":  "ada",
+                                         "blend":  8,
+                                         "end":  111,
+                                         "kind":  "close",
+                                         "begin":  74
+                                     },
+                                     {
+                                         "actor":  "zed",
+                                         "blend":  8,
+                                         "end":  185,
+                                         "kind":  "close",
+                                         "begin":  111
+                                     },
+                                     {
+                                         "actor":  "ada",
+                                         "blend":  8,
+                                         "end":  259,
+                                         "kind":  "close",
+                                         "begin":  185
+                                     }
+                                 ]
+                   },
+                   {
+                       "id":  "scene-2",
+                       "location":  "village",
+                       "world":  {
+                                     "biome":  "village",
+                                     "seed":  1192893027,
+                                     "time":  "day",
+                                     "fog":  false
+                                 },
+                       "version":  1,
+                       "fps":  30,
+                       "ticks":  189,
+                       "navigation":  true,
+                       "dialogue_mode":  "bubbles",
+                       "actors":  [
+                                      {
+                                          "id":  "ada",
+                                          "start":  [
+                                                        -1,
+                                                        0,
+                                                        0
+                                                    ]
+                                      },
+                                      {
+                                          "id":  "zed",
+                                          "start":  [
+                                                        1,
+                                                        0,
+                                                        0
+                                                    ],
+                                          "zombie":  true
+                                      }
+                                  ],
+                       "actions":  [
+                                       {
+                                           "kind":  "face",
+                                           "actor":  "ada",
+                                           "begin":  0,
+                                           "end":  37,
+                                           "destination":  [
+                                                               1.570796327,
+                                                               0,
+                                                               0
+                                                           ]
+                                       },
+                                       {
+                                           "kind":  "expression",
+                                           "actor":  "ada",
+                                           "begin":  37,
+                                           "end":  151,
+                                           "destination":  [
+                                                               1,
+                                                               0,
+                                                               0
+                                                           ],
+                                           "target":  "happy"
+                                       },
+                                       {
+                                           "kind":  "wave",
+                                           "actor":  "ada",
+                                           "begin":  75,
+                                           "end":  113,
+                                           "destination":  [
+                                                               0,
+                                                               0,
+                                                               0
+                                                           ]
+                                       },
+                                       {
+                                           "kind":  "expression",
+                                           "actor":  "zed",
+                                           "begin":  151,
+                                           "end":  189,
+                                           "destination":  [
+                                                               1,
+                                                               0,
+                                                               0
+                                                           ],
+                                           "target":  "happy"
+                                       },
+                                       {
+                                           "kind":  "face",
+                                           "actor":  "zed",
+                                           "begin":  0,
+                                           "end":  1,
+                                           "destination":  [
+                                                               0,
+                                                               0,
+                                                               0
+                                                           ]
+                                       }
+                                   ],
+                       "dialogue":  [
+                                        {
+                                            "actor":  "ada",
+                                            "begin":  113,
+                                            "end":  151,
+                                            "text":  "All better."
+                                        }
+                                    ],
+                       "shots":  [
+                                     {
+                                         "actor":  "",
+                                         "blend":  0,
+                                         "end":  37,
+                                         "kind":  "wide",
+                                         "begin":  0
+                                     },
+                                     {
+                                         "actor":  "ada",
+                                         "blend":  8,
+                                         "end":  151,
+                                         "kind":  "close",
+                                         "begin":  37
+                                     },
+                                     {
+                                         "actor":  "zed",
+                                         "blend":  8,
+                                         "end":  189,
+                                         "kind":  "close",
+                                         "begin":  151
+                                     }
+                                 ]
+                   }
+               ]
+}

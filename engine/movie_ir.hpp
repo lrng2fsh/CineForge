@@ -10,7 +10,7 @@
 namespace cineforge {
 struct ActorIR { std::string id; Vec3 start; bool sword=false,zombie=false,downed=false; };
 struct MoveIR { std::string actor; unsigned begin,end; Vec3 destination; std::string style="walk"; };
-struct PoseIR { std::string actor,kind; unsigned begin,end; Vec3 value; std::string target=""; };
+struct PoseIR { std::string actor,kind; unsigned begin,end; Vec3 value; std::string target=""; std::string expression="neutral"; };
 struct CombatIR { std::string kind,actor,target; unsigned begin,end; };
 struct AirIR { std::string actor,kind; unsigned begin,end; };
 struct MovieIR { unsigned version=1,fps=30,ticks=120; std::vector<ActorIR> actors; std::vector<MoveIR> moves; std::vector<PoseIR> poses; std::vector<CombatIR> combat{}; std::vector<AirIR> air{}; };
@@ -29,7 +29,15 @@ inline void validate(const MovieIR& m){
  std::set<std::string> ids;
  for(auto& a:m.actors)if(a.id.empty()||!ids.insert(a.id).second||!finite(a.start)||std::abs(a.start.y)>1e-9)throw std::invalid_argument("actor");
  for(auto& x:m.moves)if(!ids.count(x.actor)||x.begin>=x.end||x.end>m.ticks||!finite(x.destination)||std::abs(x.destination.y)>1e-9||(x.style!="walk"&&x.style!="run"))throw std::invalid_argument("move");
- for(auto& p:m.poses)if(!ids.count(p.actor)||p.begin>=p.end||p.end>m.ticks||!finite(p.value)||(p.kind!="face"&&p.kind!="wave"))throw std::invalid_argument("pose");
+ for(auto& p:m.poses){
+  if(!ids.count(p.actor)||p.begin>=p.end||p.end>m.ticks||!finite(p.value)||
+     (p.kind!="face"&&p.kind!="wave"&&p.kind!="expression"&&p.kind!="gaze"))throw std::invalid_argument("pose");
+  if(p.kind=="expression"){
+   (void)expression_channel(p.expression);
+   if(p.value.x<0||p.value.x>1)throw std::invalid_argument("expression intensity");
+  }
+  if(p.kind=="gaze"&&(!ids.count(p.target)||p.target==p.actor))throw std::invalid_argument("gaze target");
+ }
  for(size_t i=0;i<m.poses.size();++i)for(size_t j=0;j<i;++j){auto& a=m.poses[i];auto& b=m.poses[j];if(a.actor==b.actor&&a.kind==b.kind&&a.begin<b.end&&b.begin<a.end)throw std::invalid_argument("overlapping poses");}
  for(size_t i=0;i<m.moves.size();++i)for(size_t j=0;j<i;++j){auto& a=m.moves[i];auto& b=m.moves[j];if(a.actor==b.actor&&a.begin<b.end&&b.begin<a.end)throw std::invalid_argument("overlapping moves");}
  auto overlaps=[](unsigned a,unsigned b,unsigned c,unsigned d){return a<d&&c<b;};
@@ -139,7 +147,7 @@ inline void validate(const MovieIR& m){
  }
 }
 namespace detail {
-inline PoseChannels compose_legacy_pose(const ActorSample& s,const PoseLayer* airborne=nullptr,const PoseLayer* defeat=nullptr){
+inline PoseChannels compose_legacy_pose(const ActorSample& s,const PoseLayer* airborne=nullptr,const PoseLayer* defeat=nullptr,const PoseLayer* look=nullptr,const PoseLayer* expression=nullptr){
  PoseCompositor layers;
  const bool zombie=s.zombie;
  const double gait=s.gait;
@@ -220,6 +228,8 @@ inline PoseChannels compose_legacy_pose(const ActorSample& s,const PoseLayer* ai
  }
  if(airborne)layers.apply(*airborne);
  if(defeat)layers.apply(*defeat);
+ if(look)layers.apply(*look);
+ if(expression)layers.apply(*expression);
  return layers.finish();
 }
 }
@@ -291,52 +301,108 @@ inline std::vector<SceneSample> compile_movie(const MovieIR& m){
  for(auto& [id,events]:airByActor)std::stable_sort(events.begin(),events.end(),[](auto& a,auto& b){return a.begin<b.begin;});
  std::map<std::string,bool> initialDown;
  for(auto& a:m.actors)initialDown[a.id]=a.downed;
- for(unsigned t=0;t<=m.ticks;++t)for(auto& s:out[t].actors){
-  s.attachment=s.sword?"sword":"none";
-  bool jumpActive=false,jumping=false;double jumpRoot=0.0,tuck=0.0,settle=0.0;
-  bool downed=initialDown[s.id];double down=downed?1.0:0.0;
-  auto it=airByActor.find(s.id);
-  if(it!=airByActor.end())for(auto& e:it->second){
-   if(t<e.begin)continue;
-   double u=double(t-e.begin)/double(e.end-e.begin);
-   if(e.kind=="jump"){
-    if(t<e.end){
-     jumpActive=true;
-     if(u<0.85){double v=u/0.85;double h=4.0*v*(1.0-v);if(h>jumpRoot)jumpRoot=h;tuck=std::sin(pi*v);jumping=h>1e-9;}
-     if(u>=0.8)settle=std::sin(pi*(u-0.8)/0.2);
+ struct TickState { bool jumpActive=false; double jumpRoot=0.0,tuck=0.0,settle=0.0; bool downed=false; double down=0.0; };
+ for(unsigned t=0;t<=m.ticks;++t){
+  auto& frame=out[t];
+  std::vector<TickState> states(frame.actors.size());
+  std::map<std::string,size_t> index;
+  for(size_t i=0;i<frame.actors.size();++i){
+   auto& s=frame.actors[i]; index[s.id]=i;
+   s.attachment=s.sword?"sword":"none";
+   TickState st; bool downed=initialDown[s.id]; double down=downed?1.0:0.0;
+   auto it=airByActor.find(s.id);
+   if(it!=airByActor.end())for(auto& e:it->second){
+    if(t<e.begin)continue;
+    double u=double(t-e.begin)/double(e.end-e.begin);
+    if(e.kind=="jump"){
+     if(t<e.end){
+      st.jumpActive=true;
+      if(u<0.85){double v=u/0.85;double h=4.0*v*(1.0-v);if(h>st.jumpRoot)st.jumpRoot=h;st.tuck=std::sin(pi*v);if(h>1e-9)s.jumping=true;}
+      if(u>=0.8)st.settle=std::sin(pi*(u-0.8)/0.2);
+     }
+    }else if(e.kind=="fall"){
+     if(t<e.end){double p=u*u*(3.0-2.0*u);down=p;downed=true;}
+     else{down=1.0;downed=true;}
+    }else if(e.kind=="recover"){
+     if(t<e.end){double p=1.0-u*u*(3.0-2.0*u);down=p;downed=true;}
+     else{down=0.0;downed=false;}
     }
-   }else if(e.kind=="fall"){
-    if(t<e.end){double p=u*u*(3.0-2.0*u);down=p;downed=true;}
-    else{down=1.0;downed=true;}
-   }else if(e.kind=="recover"){
-    if(t<e.end){double p=1.0-u*u*(3.0-2.0*u);down=p;downed=true;}
-    else{down=0.0;downed=false;}
    }
+   st.downed=downed;st.down=down;
+   s.downed=downed;states[i]=st;
   }
-  s.jumping=jumping;s.downed=downed;
-  PoseLayer airLayer,defeatLayer;
-  if(jumpActive){
-   airLayer.kind=PoseLayerKind::Airborne;airLayer.source="jump";
-   airLayer.mask=pose_mask({PoseChannel::RootY,PoseChannel::LeftLegPitch,PoseChannel::RightLegPitch,PoseChannel::LeftArmPitch,PoseChannel::RightArmPitch,PoseChannel::TorsoPitch});
-   airLayer.pose[PoseChannel::RootY]=jumpRoot;
-   airLayer.pose[PoseChannel::LeftArmPitch]=-0.35*tuck;
-   airLayer.pose[PoseChannel::RightArmPitch]=-0.35*tuck;
-   airLayer.pose[PoseChannel::LeftLegPitch]=-0.35*tuck-0.35*settle;
-   airLayer.pose[PoseChannel::RightLegPitch]=-0.35*tuck-0.35*settle;
-   airLayer.pose[PoseChannel::TorsoPitch]=0.08*tuck+0.10*settle;
+  for(size_t i=0;i<frame.actors.size();++i){
+   auto& s=frame.actors[i];const auto st=states[i];
+   PoseLayer airLayer,defeatLayer,lookLayer,expressionLayer;
+   bool hasAir=false,hasDefeat=false,hasExpression=false;
+   if(st.jumpActive){
+    airLayer.kind=PoseLayerKind::Airborne;airLayer.source="jump";hasAir=true;
+    airLayer.mask=pose_mask({PoseChannel::RootY,PoseChannel::LeftLegPitch,PoseChannel::RightLegPitch,PoseChannel::LeftArmPitch,PoseChannel::RightArmPitch,PoseChannel::TorsoPitch});
+    airLayer.pose[PoseChannel::RootY]=st.jumpRoot;
+    airLayer.pose[PoseChannel::LeftArmPitch]=-0.35*st.tuck;
+    airLayer.pose[PoseChannel::RightArmPitch]=-0.35*st.tuck;
+    airLayer.pose[PoseChannel::LeftLegPitch]=-0.35*st.tuck-0.35*st.settle;
+    airLayer.pose[PoseChannel::RightLegPitch]=-0.35*st.tuck-0.35*st.settle;
+    airLayer.pose[PoseChannel::TorsoPitch]=0.08*st.tuck+0.10*st.settle;
+   }
+   if(st.downed||st.down>0){
+    defeatLayer.kind=PoseLayerKind::Defeat;defeatLayer.source="fall_or_downed";hasDefeat=true;
+    defeatLayer.mask=pose_mask({PoseChannel::RootY,PoseChannel::TorsoPitch,PoseChannel::TorsoRoll,PoseChannel::LeftArmPitch,PoseChannel::RightArmPitch,PoseChannel::LeftLegPitch,PoseChannel::RightLegPitch});
+    defeatLayer.pose[PoseChannel::RootY]=-0.05*st.down;
+    defeatLayer.pose[PoseChannel::TorsoPitch]=1.35*st.down;
+    defeatLayer.pose[PoseChannel::TorsoRoll]=0.22*st.down;
+    defeatLayer.pose[PoseChannel::LeftArmPitch]=-0.55*st.down;
+    defeatLayer.pose[PoseChannel::RightArmPitch]=-0.55*st.down;
+    defeatLayer.pose[PoseChannel::LeftLegPitch]=0.12*st.down;
+    defeatLayer.pose[PoseChannel::RightLegPitch]=-0.12*st.down;
+   }
+   // Head look/gaze target resolution (clamped to head/gaze channel bounds)
+   // plus deterministic per-actor idle blink.
+   double head_yaw=0.0,head_pitch=0.0,head_roll=0.0,gaze_x=0.0,gaze_y=0.0;
+   for(auto& q:m.poses)if(q.actor==s.id&&q.kind=="gaze"&&t>=q.begin&&t<q.end){
+    auto target=index.find(q.target);if(target==index.end())throw std::invalid_argument("gaze target");
+    const auto& ts=frame.actors[target->second];const auto& tst=states[target->second];
+    double dx=ts.position.x-s.position.x,dz=ts.position.z-s.position.z;
+    double dist=std::hypot(dx,dz);
+    if(dist<0.05)throw std::invalid_argument("gaze target too close");
+    double delta=std::remainder(std::atan2(dx,dz)-s.yaw,2*pi);
+    if(std::abs(delta)>2.4)throw std::invalid_argument("gaze target out of range");
+    head_yaw=std::clamp(delta,-1.1,1.1);
+    gaze_x=std::clamp(delta/1.1,-1.0,1.0);
+    double observer_y=st.downed?0.6:1.5,target_y=tst.downed?0.6:1.5;
+    double pitch=std::atan2(observer_y-target_y,dist);
+    head_pitch=std::clamp(pitch,-0.6,0.6);
+    gaze_y=std::clamp(pitch/0.6,-1.0,1.0);
+   }
+   lookLayer.kind=PoseLayerKind::Look;lookLayer.source="look_and_blink";
+   lookLayer.mask=pose_mask({PoseChannel::HeadYaw,PoseChannel::HeadPitch,PoseChannel::HeadRoll,PoseChannel::GazeX,PoseChannel::GazeY,PoseChannel::Blink});
+   lookLayer.pose[PoseChannel::HeadYaw]=head_yaw;
+   lookLayer.pose[PoseChannel::HeadPitch]=head_pitch;
+   lookLayer.pose[PoseChannel::HeadRoll]=head_roll;
+   lookLayer.pose[PoseChannel::GazeX]=gaze_x;
+   lookLayer.pose[PoseChannel::GazeY]=gaze_y;
+   lookLayer.pose[PoseChannel::Blink]=deterministic_blink(s.id,t,m.fps);
+   // Bounded semantic expression with smooth fade in/out inside its window.
+   for(auto& q:m.poses)if(q.actor==s.id&&q.kind=="expression"&&t>=q.begin&&t<q.end){
+    auto channel=expression_channel(q.expression);
+    unsigned dur=q.end-q.begin,local=t-q.begin;
+    unsigned ramp=std::min(6u,std::max(1u,dur/4));
+    double envelope=1.0;
+    if(dur>=4){
+     double up=std::clamp(double(local)/double(ramp),0.0,1.0);
+     double down=std::clamp(double(dur-1-local)/double(ramp),0.0,1.0);
+     envelope=std::min(up,down);envelope=envelope*envelope*(3.0-2.0*envelope);
+    }
+    double weight=std::clamp(envelope*q.value.x,0.0,1.0);
+    if(weight>0.0){
+     expressionLayer.kind=PoseLayerKind::Expression;expressionLayer.source=q.expression;
+     expressionLayer.mask=pose_mask({PoseChannel::Happy,PoseChannel::Worried,PoseChannel::Angry,PoseChannel::Surprised,PoseChannel::Sad});
+     if(channel!=PoseChannel::Count)expressionLayer.pose[channel]=weight;
+     hasExpression=true;
+    }
+   }
+   s.pose=detail::compose_legacy_pose(s,hasAir?&airLayer:nullptr,hasDefeat?&defeatLayer:nullptr,&lookLayer,hasExpression?&expressionLayer:nullptr);
   }
-  if(downed||down>0){
-   defeatLayer.kind=PoseLayerKind::Defeat;defeatLayer.source="fall_or_downed";
-   defeatLayer.mask=pose_mask({PoseChannel::RootY,PoseChannel::TorsoPitch,PoseChannel::TorsoRoll,PoseChannel::LeftArmPitch,PoseChannel::RightArmPitch,PoseChannel::LeftLegPitch,PoseChannel::RightLegPitch});
-   defeatLayer.pose[PoseChannel::RootY]=-0.05*down;
-   defeatLayer.pose[PoseChannel::TorsoPitch]=1.35*down;
-   defeatLayer.pose[PoseChannel::TorsoRoll]=0.22*down;
-   defeatLayer.pose[PoseChannel::LeftArmPitch]=-0.55*down;
-   defeatLayer.pose[PoseChannel::RightArmPitch]=-0.55*down;
-   defeatLayer.pose[PoseChannel::LeftLegPitch]=0.12*down;
-   defeatLayer.pose[PoseChannel::RightLegPitch]=-0.12*down;
-  }
-  s.pose=detail::compose_legacy_pose(s,jumpActive?&airLayer:nullptr,(downed||down>0)?&defeatLayer:nullptr);
  }
  return out;
 }

@@ -4,6 +4,7 @@ var bubbles: Dictionary = {}
 var players: Dictionary = {}
 var fps: int = 30
 var mouths: Dictionary = {}
+var mouth_custom: Dictionary = {}
 var heads: Dictionary = {}
 func configure(doc: Dictionary, actors: Array, samples: Array) -> bool:
 	fps = int(doc.fps)
@@ -15,21 +16,35 @@ func configure(doc: Dictionary, actors: Array, samples: Array) -> bool:
 		return false
 	for j in actors.size():
 		var id: String = samples[j].id
-		var face := Node3D.new()
-		actors[j].add_child(face)
-		face.position = actors[j].get_meta("mouth_anchor", Vector3(0,1.62,0.285))
-		heads[id] = face
-		var mouth := MeshInstance3D.new()
-		var shape := BoxMesh.new()
-		shape.size = Vector3(0.12,0.06,0.025)
-		mouth.mesh = shape
-		mouth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.12,0.04,0.04)
-		mouth.material_override = mat
-		face.add_child(mouth)
-		mouth.scale.y = 0.15
-		mouths[id] = mouth
+		if actors[j].has_meta("face_mouth") and actors[j].has_meta("face_root"):
+			# Reuse the head-pivot face so expression, blink, gaze and speech stay
+			# anchored and only scale.y is touched for speech openness.
+			var existing_mouth = actors[j].get_meta("face_mouth")
+			var existing_face = actors[j].get_meta("face_root")
+			heads[id] = existing_face
+			mouths[id] = existing_mouth
+			mouth_custom[id] = true
+			existing_mouth.scale.y = 1.0
+		else:
+			var face := Node3D.new()
+			actors[j].add_child(face)
+			if actors[j].has_meta("mouth_anchor"):
+				face.position = actors[j].get_meta("mouth_anchor")
+			else:
+				face.position = Vector3(0,1.62,0.285)
+			heads[id] = face
+			var mouth := MeshInstance3D.new()
+			var shape := BoxMesh.new()
+			shape.size = Vector3(0.12,0.06,0.025)
+			mouth.mesh = shape
+			mouth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = Color(0.12,0.04,0.04)
+			mouth.material_override = mat
+			face.add_child(mouth)
+			mouth.scale.y = 0.15
+			mouths[id] = mouth
+			mouth_custom[id] = false
 		var label := Label3D.new()
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		label.font_size = 48
@@ -65,7 +80,7 @@ func configure(doc: Dictionary, actors: Array, samples: Array) -> bool:
 	return true
 func advance(tick: int):
 	for id in mouths:
-		mouths[id].scale.y = 0.15
+		mouths[id].scale.y = 1.0 if mouth_custom.get(id, false) else 0.15
 		heads[id].rotation.z = 0.0
 	for label in bubbles.values():
 		label.visible = false
@@ -82,7 +97,10 @@ func advance(tick: int):
 				var openness: float = 0.2 + 0.8 * abs(sin(float(elapsed) / fps * 19.0))
 				if line.amplitudes is Array and elapsed < line.amplitudes.size():
 					openness = clampf(float(line.amplitudes[elapsed]),0.0,1.0)
-				mouths[line.actor].scale.y = maxf(0.15,openness)
+				if mouth_custom.get(line.actor, false):
+					mouths[line.actor].scale.y = 1.0 + 1.8 * openness
+				else:
+					mouths[line.actor].scale.y = maxf(0.15, openness)
 				var tilt: float = 0.06 if line.expression == "happy" else 0.025
 				heads[line.actor].rotation.z = tilt * sin(float(elapsed)/fps*5.0)
 			if tick == line.begin and line.stream != null:

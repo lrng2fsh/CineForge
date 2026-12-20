@@ -20,13 +20,21 @@ func _run():
 	root.add_child(stage)
 	var actor := Node3D.new()
 	stage.add_child(actor)
-	var head := {"center": Vector3(0, 1.53, 0), "size": Vector3(0.54, 0.54, 0.54)}
-	var face: Node3D = style.add_face(actor, head)
-	var anchor: Vector3 = actor.get_meta("mouth_anchor")
-	if face.get_child_count() != 4 or anchor.z <= 0.27 or anchor.y >= 1.53:
-		push_error("Face placement failed")
+	var head_pivot := Node3D.new()
+	head_pivot.name = "HeadPivot"
+	actor.add_child(head_pivot)
+	head_pivot.position = Vector3(0, 1.26, 0)
+	var head := {"center": Vector3(0, 0.27, 0), "size": Vector3(0.54, 0.54, 0.54)}
+	var face: Node3D = style.add_face(head_pivot, head)
+	var anchor: Vector3 = head_pivot.get_meta("mouth_anchor")
+	if face.get_child_count() != 7 or face.get_parent() != head_pivot or anchor.z <= 0.27 or anchor.y >= 0.27:
+		push_error("Anchored head/face placement failed")
 		quit(3)
 		return
+	actor.set_meta("head_pivot", head_pivot)
+	actor.set_meta("face_rig", face.get_meta("face_rig"))
+	actor.set_meta("face_root", face)
+	actor.set_meta("face_mouth", head_pivot.get_meta("face_mouth"))
 	var dialogue = preload("res://dialogue.gd").new()
 	stage.add_child(dialogue)
 	var doc := {"fps": 30, "ticks": 30, "dialogue_mode": "bubbles", "dialogue": [{"actor": "test", "begin": 0, "end": 15, "text": "Hello"}]}
@@ -35,9 +43,28 @@ func _run():
 		quit(4)
 		return
 	dialogue.advance(5)
-	if dialogue.heads["test"].position != anchor or not dialogue.bubbles["test"].visible:
-		push_error("Dialogue face anchor or bubble failed")
+	var face_rig: Dictionary = actor.get_meta("face_rig")
+	var face_mouth: Node3D = face_rig["mouth"]
+	if dialogue.heads["test"] != face or dialogue.mouths["test"] != face_mouth or not dialogue.bubbles["test"].visible or face_mouth.scale.y <= 1.0:
+		push_error("Dialogue face anchor, speech mouth or bubble failed")
 		quit(5)
+		return
+	# Optional speech modes stay valid and no-audio dialogue remains supported.
+	for mode in ["both", "audio", "bubbles", "none"]:
+		var mode_actor := Node3D.new()
+		stage.add_child(mode_actor)
+		var mode_dialogue = preload("res://dialogue.gd").new()
+		stage.add_child(mode_dialogue)
+		var mode_doc := {"fps": 30, "ticks": 30, "dialogue_mode": mode, "dialogue": [{"actor": "x", "begin": 0, "end": 10, "text": "Hi"}]}
+		if not mode_dialogue.configure(mode_doc, [mode_actor], [{"id": "x"}]):
+			push_error("Optional speech mode failed")
+			quit(15)
+			return
+	var bad_dialogue = preload("res://dialogue.gd").new()
+	stage.add_child(bad_dialogue)
+	if bad_dialogue.configure({"fps": 30, "ticks": 30, "dialogue_mode": "invalid", "dialogue": []}, [actor], [{"id": "test"}]):
+		push_error("Invalid speech mode accepted")
+		quit(16)
 		return
 	var world: WorldEnvironment = style.add_lighting(stage)
 	if world.environment.background_mode != Environment.BG_SKY or world.environment.ambient_light_energy <= 0.0 or not stage.get_node("Sun").shadow_enabled:
@@ -86,11 +113,45 @@ func _run():
 		push_error("Generic pose channel mapping failed")
 		quit(13)
 		return
+	# Head pivot, face features, gaze/blink and expression channels, with speech
+	# openness independent from expression.
+	var eye0: MeshInstance3D = face_rig["eye_whites"][0]
+	var pupil0: MeshInstance3D = face_rig["pupils"][0]
+	var brow0: MeshInstance3D = face_rig["brows"][0]
+	var brow_base: Vector3 = brow0.get_meta("base_pos")
+	var face_sample := {"position": Vector3(1, 0, 2), "yaw": 0.0, "attachment": "none",
+		"pose": {"head_yaw": 0.9, "head_pitch": 0.5, "head_roll": 0.4, "gaze_x": 1.0, "gaze_y": 1.0, "blink": 1.0, "happy": 1.0}}
+	rig.apply(actor, limbs, sword, face_sample)
+	if absf(head_pivot.rotation.x - 0.5) > 0.001 or absf(head_pivot.rotation.y - 0.9) > 0.001 or absf(head_pivot.rotation.z - 0.4) > 0.001:
+		push_error("Head pose channel mapping failed")
+		quit(17)
+		return
+	if eye0.scale.y > 0.25 or pupil0.visible or brow0.position.y <= brow_base.y or face_mouth.scale.x <= 1.05:
+		push_error("Expression, blink or gaze mapping failed")
+		quit(18)
+		return
+	var expression_width: float = face_mouth.scale.x
+	dialogue.advance(5)
+	if absf(face_mouth.scale.x - expression_width) > 0.001 or face_mouth.scale.y <= 1.0:
+		push_error("Speech overwrote expression or did not open mouth")
+		quit(19)
+		return
+	var clamped_sample := {"position": Vector3(1, 0, 2), "attachment": "none", "pose": {"head_yaw": 9.0, "head_pitch": -9.0, "head_roll": 9.0}}
+	rig.apply(actor, limbs, sword, clamped_sample)
+	if absf(head_pivot.rotation.y - 1.1) > 0.001 or absf(head_pivot.rotation.x + 0.6) > 0.001 or absf(head_pivot.rotation.z - 0.5) > 0.001:
+		push_error("Head channel clamp failed")
+		quit(20)
+		return
 	var neutral_sample := {"position": Vector3(1, 0, 2), "attachment": "none", "pose": {}}
 	rig.apply(actor, limbs, sword, neutral_sample)
+	dialogue.advance(20)
 	if actor.position.distance_to(Vector3(1, 0, 2)) > 0.0001 or actor.rotation.length() > 0.0001 or limbs[0].rotation.length() > 0.0001 or limbs[1].rotation.length() > 0.0001 or sword.visible:
 		push_error("Generic pose reset failed")
 		quit(14)
+		return
+	if head_pivot.rotation.length() > 0.0001 or absf(eye0.scale.y - 1.0) > 0.001 or not pupil0.visible or brow0.position.distance_to(brow_base) > 0.0001 or absf(face_mouth.scale.x - 1.0) > 0.001 or absf(face_mouth.scale.y - 1.0) > 0.001 or dialogue.bubbles["test"].visible:
+		push_error("Face, speech or expression reset failed")
+		quit(21)
 		return
 	var night_stage := Node3D.new()
 	root.add_child(night_stage)
