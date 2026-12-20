@@ -9,7 +9,7 @@ target_link_libraries(cineforge PRIVATE cineforge_core)
 enable_testing()
 set(CINEFORGE_TESTS
     core text_director combat stage world choreography movie_ir capabilities
-    objects shots director composition story assets layout navigation)
+    objects shots director composition story assets layout navigation animation)
 foreach(test_name IN LISTS CINEFORGE_TESTS)
     add_executable(${test_name}_tests tests/${test_name}_tests.cpp)
     target_link_libraries(${test_name}_tests PRIVATE cineforge_core)

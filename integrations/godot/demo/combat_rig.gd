@@ -12,7 +12,26 @@ func make_sword(visuals, arm: Node3D, length: float) -> Node3D:
 	sword.visible = false
 	return sword
 
+## Canonical semantic pose channels -> original voxel pivots. Every frame sets
+## all mapped joints from absolute values, so nothing accumulates across renders.
+func apply_pose_channels(actor: Node3D, limbs: Array, sword: Node3D, sample: Dictionary, pose: Dictionary) -> void:
+	var yaw: float = float(pose.get("yaw", sample.get("yaw", 0.0)))
+	var offset := Vector3(float(pose.get("root_x", 0.0)), float(pose.get("root_y", 0.0)), float(pose.get("root_z", 0.0)))
+	actor.position = Vector3(sample.position) + Basis(Vector3.UP, yaw) * offset
+	actor.rotation = Vector3(float(pose.get("torso_pitch", 0.0)), yaw + float(pose.get("torso_yaw", 0.0)), float(pose.get("torso_roll", 0.0)))
+	if limbs.size() >= 4:
+		limbs[0].rotation = Vector3(float(pose.get("left_arm_pitch", 0.0)), 0.0, float(pose.get("left_arm_roll", 0.0)))
+		limbs[1].rotation = Vector3(float(pose.get("right_arm_pitch", 0.0)), 0.0, float(pose.get("right_arm_roll", 0.0)))
+		limbs[2].rotation = Vector3(float(pose.get("left_leg_pitch", 0.0)), 0.0, float(pose.get("left_leg_roll", 0.0)))
+		limbs[3].rotation = Vector3(float(pose.get("right_leg_pitch", 0.0)), 0.0, float(pose.get("right_leg_roll", 0.0)))
+	if sword != null:
+		var attachment: String = str(sample.get("attachment", "sword" if bool(sample.get("sword", false)) else "none"))
+		sword.visible = attachment == "sword"
+
 func apply(actor: Node3D, limbs: Array, sword: Node3D, sample: Dictionary) -> void:
+	if sample.has("pose") and sample["pose"] is Dictionary:
+		apply_pose_channels(actor, limbs, sword, sample, sample["pose"])
+		return
 	var gait: float = float(sample.get("gait", 0.0))
 	var zombie: bool = bool(sample.get("zombie", false))
 	var swing: float = float(sample.get("swing", 0.0))

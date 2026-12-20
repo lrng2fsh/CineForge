@@ -1,4 +1,4 @@
-# Architecture (current at World Factory V2)
+﻿# Architecture (current at World Factory V2)
 
 CineForge is a C++20 procedural animation and cinematic rendering engine, not a video diffusion model. The current pipeline runs end to end from a constrained English script to a versioned scene plan, then through Godot and FFmpeg.
 
@@ -20,7 +20,7 @@ User intent / constrained English
 ## Components and ownership
 | Component | Current files | Responsibility |
 |---|---|---|
-| Native core / canonical motion | engine/core.*, movie_ir.hpp, choreography.hpp | Renderer-neutral geometry, actors, poses and deterministic sampling |
+| Native core / canonical motion | engine/core.*, animation.hpp, movie_ir.hpp, choreography.hpp | Renderer-neutral geometry, semantic pose channels/clips/layers and deterministic sampling |
 | Capability and text planning | engine/capabilities.hpp, text_director.*, director.hpp | Action expansion, restricted English grammar, dialogue-based shots |
 | Asset and world generation | engine/assets.hpp, world.hpp, stage.hpp, layout.hpp | Original semantic primitive geometry, appearances, seeded stage recipes and obstacles |
 | Spatial / object / camera | engine/navigation.hpp, objects.hpp, shots.hpp, composition.hpp | Route validation, interactions, shot evaluation |
@@ -40,3 +40,4 @@ The adapter pins godot-cpp 4.3 stable; MSVC build configuration is isolated to a
 - The optional translator is a Chat Completions-compatible endpoint returning restricted English clauses; no mandatory LLM. It is not a fully validated long-form story generator. Speech tools are separate and opt-in.
 
 See [HANDOFF.md](HANDOFF.md) for verification status and known gaps; [ROADMAP.md](ROADMAP.md) for the future architecture.
+

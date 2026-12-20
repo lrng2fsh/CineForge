@@ -78,6 +78,20 @@ func _run():
 		push_error("Combat pose reset failed")
 		quit(10)
 		return
+	# Generic semantic pose channels and absolute-state reset need no native DLL.
+	var posed := {"position": Vector3(1, 0, 2), "yaw": 0.5, "sword": true, "attachment": "sword", "pose": {"yaw": 0.5, "root_x": 0.2, "root_y": 0.3, "torso_pitch": -0.1, "torso_roll": 0.2, "left_arm_pitch": -1.2, "right_arm_pitch": -0.9, "right_arm_roll": -0.3, "left_leg_pitch": 0.25, "right_leg_pitch": -0.25, "head_yaw": 0.4, "blink": 0.8}}
+	rig.apply(actor, limbs, sword, posed)
+	var expected := Vector3(1, 0, 2) + Basis(Vector3.UP, 0.5) * Vector3(0.2, 0.3, 0.0)
+	if actor.position.distance_to(expected) > 0.0001 or absf(actor.rotation.y - 0.5) > 0.0001 or absf(limbs[0].rotation.x + 1.2) > 0.0001 or absf(limbs[1].rotation.z + 0.3) > 0.0001 or not sword.visible:
+		push_error("Generic pose channel mapping failed")
+		quit(13)
+		return
+	var neutral_sample := {"position": Vector3(1, 0, 2), "attachment": "none", "pose": {}}
+	rig.apply(actor, limbs, sword, neutral_sample)
+	if actor.position.distance_to(Vector3(1, 0, 2)) > 0.0001 or actor.rotation.length() > 0.0001 or limbs[0].rotation.length() > 0.0001 or limbs[1].rotation.length() > 0.0001 or sword.visible:
+		push_error("Generic pose reset failed")
+		quit(14)
+		return
 	var night_stage := Node3D.new()
 	root.add_child(night_stage)
 	var night: WorldEnvironment = style.add_lighting(night_stage, "night", false, true)
