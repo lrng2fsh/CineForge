@@ -41,3 +41,14 @@ jobs:
           if ($story.scenes.Count -ne 3) { throw "Expected three worlds" }
           if ($story.scenes[0].world.seed -ne $story.scenes[2].world.seed) { throw "Location seed did not persist" }
           if (!$story.scenes[1].world.fog) { throw "Expected fog" }
+      - name: Windows character factory planner smoke
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          & .\scripts\generate-windows.ps1 -Prompt 'Scene in interior named bastion at day. A guardian named Brann. A messenger named Tessa. Brann waves. Tessa looks happy. Brann says "Hold the gate.". Tessa says "Message from the valley.". Tessa waves.' -Duration 12 -PlanOnly
+          $story = Get-Content -Raw build/director/story.json | ConvertFrom-Json
+          $brann = $story.appearances.brann
+          $tessa = $story.appearances.tessa
+          if ($brann.role -ne 'guardian' -or $brann.height -le $tessa.height) { throw "Expected guardian proportions" }
+          if ('shoulder_pads' -notin $brann.accessories -or 'scarf' -notin $tessa.accessories) { throw "Expected role accessories" }
+          if ($story.scenes[0].world.biome -ne 'interior') { throw "Expected interior world" }

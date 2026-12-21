@@ -117,9 +117,22 @@ CharacterRecipe appearance(const Cast& a,size_t i){
  CharacterRecipe r;
  constexpr Color palette[]={{0.18,0.35,0.85},{0.82,0.2,0.18},{0.65,0.43,0.15},{0.48,0.25,0.68},{0.2,0.6,0.55}};
  r.shirt=palette[i%5];
+ r.role=a.role;
  if(a.role=="zombie"){
-  r.skin={0.26,0.62,0.27};r.shirt={0.24,0.36,0.23};r.pants={0.25,0.22,0.19};r.hair={0.16,0.24,0.11};r.build=1.08;
+  r.skin={0.26,0.62,0.27};r.shirt={0.24,0.36,0.23};r.pants={0.25,0.22,0.19};r.hair={0.16,0.24,0.11};r.build=1.08;r.voice="deep";
  }else if(a.role=="villager"){r.shirt={0.54,0.34,0.18};r.build=1.12;}
+ else if(a.role=="guardian"){
+  r.skin={0.60,0.46,0.36};r.shirt={0.22,0.33,0.55};r.pants={0.18,0.20,0.28};r.hair={0.12,0.10,0.08};
+  r.build=1.08;r.height=1.84;r.voice="deep";r.accessories={"shoulder_pads","scarf"};
+ }else if(a.role=="messenger"){
+  r.shirt={0.86,0.52,0.16};r.pants={0.28,0.24,0.20};r.build=0.94;r.height=1.70;r.voice="clear";r.accessories={"scarf"};
+ }else if(a.role=="warrior"){
+  r.skin={0.64,0.46,0.34};r.shirt={0.55,0.18,0.16};r.pants={0.20,0.20,0.24};r.hair={0.22,0.16,0.10};
+  r.build=1.10;r.height=1.86;r.voice="clear";r.accessories={"shoulder_pads"};
+ }else if(a.role=="explorer"){
+  r.skin={0.68,0.50,0.38};r.shirt={0.30,0.44,0.24};r.pants={0.35,0.28,0.18};r.hair={0.25,0.17,0.10};
+  r.build=0.98;r.height=1.74;r.accessories={"hat","scarf","backpack"};
+ }
  return r;
 }
 std::string quote(std::string_view s){
@@ -143,15 +156,17 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
  if(total<30*count+static_cast<unsigned>(p.scenes.size()))throw std::invalid_argument("allow at least one second per action plus scene boundaries");
  unsigned available=total-static_cast<unsigned>(p.scenes.size()),remaining=available,beats_left=count;
  TextStory story;
+ CharacterRegistry cast_registry;
  std::map<std::string,Vec3> positions;
  std::map<std::string,double> yaws;
  std::map<std::string,bool> swords,downed;
  for(size_t i=0;i<p.cast.size();++i){
   auto& a=p.cast[i];
   positions[a.id]={(double(i)-double(p.cast.size()-1)/2.0)*2.0,0,0};
-  story.appearances[a.id]=appearance(a,i);
+  cast_registry.add(a.id,appearance(a,i));
   yaws[a.id]=0;swords[a.id]=false;downed[a.id]=false;
  }
+ story.appearances=cast_registry.all();
  std::string previous;
  for(auto& spec:p.scenes){
   TextScene scene;scene.location=spec.location;scene.world=spec.world;
@@ -247,7 +262,16 @@ std::string story_json(const TextStory& story){
  for(auto& [id,r]:story.appearances){
   if(!first)o<<',';
   first=false;
-  o<<'\n'<<"    "<<quote(id)<<": {\"skin\":";rgb(o,r.skin);o<<",\"shirt\":";rgb(o,r.shirt);o<<",\"pants\":";rgb(o,r.pants);o<<",\"hair\":";rgb(o,r.hair);o<<",\"build\":"<<r.build<<'}';
+  o<<'\n'<<"    "<<quote(id)<<": {\"skin\":";rgb(o,r.skin);o<<",\"shirt\":";rgb(o,r.shirt);o<<",\"pants\":";rgb(o,r.pants);o<<",\"hair\":";rgb(o,r.hair);o<<",\"build\":"<<r.build;
+  if(r.height!=1.8)o<<",\"height\":"<<r.height;
+  if(r.role!="hero")o<<",\"role\":"<<quote(r.role);
+  if(r.voice!="neutral")o<<",\"voice\":"<<quote(r.voice);
+  if(!r.accessories.empty()){
+   o<<",\"accessories\":[";
+   for(size_t k=0;k<r.accessories.size();++k){if(k)o<<',';o<<quote(r.accessories[k]);}
+   o<<']';
+  }
+  o<<'}';
  }
  o<<"\n  },\n  \"scenes\": [";
  for(size_t i=0;i<story.scenes.size();++i){

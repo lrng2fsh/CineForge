@@ -22,7 +22,7 @@ User intent / constrained English
 |---|---|---|
 | Native core / canonical motion | engine/core.*, animation.hpp, movie_ir.hpp, choreography.hpp | Renderer-neutral geometry, semantic pose channels/clips/layers and deterministic sampling |
 | Capability and text planning | engine/capabilities.hpp, text_director.*, director.hpp | Action expansion, restricted English grammar, dialogue-based shots |
-| Asset and world generation | engine/assets.hpp, world.hpp, stage.hpp, layout.hpp | Original semantic primitive geometry, appearances, seeded stage recipes and obstacles |
+| Asset and world generation | engine/assets.hpp, world.hpp, stage.hpp, layout.hpp | Procedural character recipes/registry/accessories and role contracts, seeded stage recipes and obstacles, layout prototypes |
 | Spatial / object / camera | engine/navigation.hpp, objects.hpp, shots.hpp, composition.hpp | Route validation, interactions, shot evaluation |
 | Multi-scene state | engine/story.hpp, text_director.cpp, scripts/render-story.ps1 | Native continuity prototype and currently used planner/PowerShell state resolution |
 | Native CLI | applications/main.cpp, CMakeLists.txt | No-arg motion demo and `plan` command; not itself a movie encoder |

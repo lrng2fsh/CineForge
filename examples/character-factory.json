@@ -1,0 +1,9 @@
+{
+  "appearances": {
+    "kael": {"skin":[0.64,0.46,0.34],"shirt":[0.55,0.18,0.16],"pants":[0.2,0.2,0.24],"hair":[0.22,0.16,0.1],"build":1.1,"height":1.86,"role":"warrior","voice":"clear","accessories":["shoulder_pads"]},
+    "mira": {"skin":[0.68,0.5,0.38],"shirt":[0.3,0.44,0.24],"pants":[0.35,0.28,0.18],"hair":[0.25,0.17,0.1],"build":0.98,"height":1.74,"role":"explorer","accessories":["hat","scarf","backpack"]}
+  },
+  "scenes": [
+    {"id":"scene-1","location":"haven","world":{"biome":"village","seed":2286920591,"time":"dusk","fog":false},"version":1,"fps":30,"ticks":359,"navigation":true,"dialogue_mode":"bubbles","actors":[{"id":"kael","start":[-1,0,0]},{"id":"mira","start":[1,0,0]}],"actions":[{"kind":"wave","actor":"kael","begin":0,"end":71,"destination":[0,0,0]},{"kind":"expression","actor":"mira","begin":71,"end":143,"destination":[1,0,0],"target":"happy"},{"kind":"wave","actor":"mira","begin":287,"end":359,"destination":[0,0,0]},{"kind":"face","actor":"kael","begin":0,"end":1,"destination":[0,0,0]},{"kind":"face","actor":"mira","begin":0,"end":1,"destination":[0,0,0]}],"dialogue":[{"actor":"kael","begin":143,"end":215,"text":"Ready for the road?"},{"actor":"mira","begin":215,"end":287,"text":"Lead on."}]}
+  ]
+}
