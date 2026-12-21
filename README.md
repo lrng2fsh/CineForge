@@ -28,3 +28,6 @@ See [World Factory V2](docs/WORLD_FACTORY.md) for named forest, village, mountai
 ## Visual styles
 Original procedural voxel remains the default. See [Style providers](docs/STYLE_PROVIDERS.md) for the low-poly and 3D-cartoon providers, shared semantic rig/import contract, `visual_style` JSON field and `render-story.ps1 -VisualStyle` override.
 
+## Creator workflow and benchmarks
+See [Creator workflow](docs/CREATOR_WORKFLOW.md) for `scripts/studio.ps1` (libraries, new/preview/edit/render), the native `story-info`/`story-edit` commands, and the 20-story 60-second challenge benchmark runner (`benchmarks/challenge-20.json`).
+

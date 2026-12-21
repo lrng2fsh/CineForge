@@ -1,0 +1,70 @@
+{
+  "schema": "cineforge.library.worlds.v1",
+  "description": "Named original procedural world presets for scene editing; all geometry is generated deterministically from the preset seed.",
+  "worlds": {
+    "glade": {
+      "label": "Sunny forest glade",
+      "biome": "forest",
+      "time": "day",
+      "weather": "clear",
+      "fog": false,
+      "seed": 42
+    },
+    "rainwood": {
+      "label": "Rainy forest night",
+      "biome": "forest",
+      "time": "night",
+      "weather": "rain",
+      "fog": true,
+      "seed": 42
+    },
+    "haven": {
+      "label": "Village at dusk",
+      "biome": "village",
+      "time": "dusk",
+      "weather": "clear",
+      "fog": false,
+      "seed": 1042
+    },
+    "riverbend": {
+      "label": "River crossing at dawn",
+      "biome": "river",
+      "time": "dawn",
+      "weather": "clear",
+      "fog": false,
+      "seed": 2042
+    },
+    "summit": {
+      "label": "Snowy mountain pass",
+      "biome": "mountain",
+      "time": "day",
+      "weather": "snow",
+      "fog": true,
+      "seed": 3042
+    },
+    "dunes": {
+      "label": "Desert dunes at dusk",
+      "biome": "desert",
+      "time": "dusk",
+      "weather": "clear",
+      "fog": false,
+      "seed": 4042
+    },
+    "hearth": {
+      "label": "Torchlit interior",
+      "biome": "interior",
+      "time": "night",
+      "weather": "clear",
+      "fog": false,
+      "seed": 5042
+    },
+    "dawnfield": {
+      "label": "Forest at dawn",
+      "biome": "forest",
+      "time": "dawn",
+      "weather": "clear",
+      "fog": true,
+      "seed": 6042
+    }
+  }
+}

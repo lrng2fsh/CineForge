@@ -10,6 +10,7 @@ P7 render jobs are isolated and dependency-recorded. Each `render-story.ps1` job
 - Cache test (silent one-scene 150-frame preview): first job 14.26 s; new job with same key took 0.35 s with `cached=true`, final frame count 150 and decode OK.
 - Lock test: an existing `build/story/render.lock` rejects a new job and is preserved.
 - `examples/style-showcase.json`, final multi-style (voxel/lowpoly/cartoon), 1280x720, 3 clips 178+181+181 = 540 frames / 18.000 s decode OK, 5,245,148 bytes; clip render 16.26/7.41/7.66 s, encode 2.18/1.72/2.26 s, Godot CPU 1.29/1.35/1.47 ms/frame, GPU 1.14/1.02/1.08 ms/frame, sampled peak working set 145.6/143.7/145.2 MB, job elapsed 39.06 s, concat 0.10 s.
+- P9 challenge-20 full preview benchmark (640x360, 21 style variants, 1800 frames each = 37,800 frames, GTX 1060 / i7-6700HQ, isolated jobs, 2026-12-21): wall 1033.53 s; plan avg 0.022 s (max 0.038 s); per-variant render wall avg 48.42 s / p50 47.53 s / max 53.34 s; Godot CPU 1.07-1.88 ms/frame, GPU 0.60-1.28 ms/frame; sampled peak working set 142.9-288.4 MB (8-actor crowd highest); 0 decode/black failures; outputs 367,186-988,466 bytes. See [CREATOR_WORKFLOW.md](CREATOR_WORKFLOW.md) and `docs/EXPERIMENTS.md`.
 - Earlier P4 measurements on the same workstation: weather-fades 1.45-1.56 ms CPU / 0.81-1.17 ms GPU per frame; cinematics 1.28-1.54 ms CPU / 1.00-1.44 ms GPU per frame.
 
 ## Interpretation and limits

@@ -42,3 +42,14 @@ Adjust the executable path for your installation. This imports the project and s
 Add -Mp4 if FFmpeg is on PATH; add -Build if you prefer the previous one-command build-and-render behavior (Release). The AVI is written to build/cineforge-demo.avi (or -MovieOut), the optional MP4 to build/cineforge-demo.mp4. `-MoviePath`, `-Resolution`, `-UserArgs`, `-LogPath`, `-SkipImport` and `-MetricsPath` support isolated job runs from `render-story.ps1`; the default for direct runs remains `res://movie.json` at 1280x720/30fps. For story rendering use `scripts/render-story.ps1` (isolated job dirs, manifests, preview/final presets, `-VisualStyle voxel|lowpoly|cartoon`, cache/resume and ffprobe validation; see [STORY_RENDERING.md](STORY_RENDERING.md) and [STYLE_PROVIDERS.md](STYLE_PROVIDERS.md)). Do not run multiple builds or renders against the same demo project concurrently; render jobs use their own lock.
 
 The Godot adapter CI workflow builds and runs headless smoke tests for both MSVC Release and Debug, alongside the Linux smoke checks. These checks exercise DLL loading and timeline execution; they do not validate graphical AVI output or performance on a local GPU.
+
+## Creator workflow and benchmarks
+
+See [CREATOR_WORKFLOW.md](CREATOR_WORKFLOW.md) for `scripts/studio.ps1` (library listing, prompt-to-story creation, story preview/edit and preview/final render controls) and `scripts/benchmark-challenges.ps1` (20-story 60-second challenge suite). Quick examples:
+
+```powershell
+& .\scripts\studio.ps1 -Command library
+& .\scripts\studio.ps1 -Command new -PromptFile script.txt -Duration 60 -Style lowpoly -WorldPreset glade -ApplyCharacterLibrary -Output build/story.json
+& .\scripts\studio.ps1 -Command preview -Story build/story.json
+& .\scripts\studio.ps1 -Command render -Story build/story.json -Preset preview -Godot $godot -SkipBuild
+```

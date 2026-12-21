@@ -1,0 +1,80 @@
+{
+  "schema": "cineforge.library.characters.v1",
+  "description": "Original procedural character recipes usable by scripts/studio.ps1 -ApplyCharacterLibrary. Recipes contain no external assets.",
+  "characters": {
+    "brann": {
+      "role": "guardian",
+      "skin": [0.60, 0.46, 0.36],
+      "shirt": [0.22, 0.33, 0.55],
+      "pants": [0.18, 0.20, 0.28],
+      "hair": [0.12, 0.10, 0.08],
+      "build": 1.08,
+      "height": 1.84,
+      "voice": "deep",
+      "accessories": ["shoulder_pads", "scarf"]
+    },
+    "tessa": {
+      "role": "messenger",
+      "skin": [0.65, 0.45, 0.32],
+      "shirt": [0.86, 0.52, 0.16],
+      "pants": [0.28, 0.24, 0.20],
+      "hair": [0.15, 0.10, 0.06],
+      "build": 0.94,
+      "height": 1.70,
+      "voice": "clear",
+      "accessories": ["scarf"]
+    },
+    "ada": {
+      "role": "explorer",
+      "skin": [0.68, 0.50, 0.38],
+      "shirt": [0.30, 0.44, 0.24],
+      "pants": [0.35, 0.28, 0.18],
+      "hair": [0.25, 0.17, 0.10],
+      "build": 0.98,
+      "height": 1.74,
+      "voice": "neutral",
+      "accessories": ["hat", "scarf", "backpack"]
+    },
+    "sable": {
+      "role": "warrior",
+      "skin": [0.64, 0.46, 0.34],
+      "shirt": [0.55, 0.18, 0.16],
+      "pants": [0.20, 0.20, 0.24],
+      "hair": [0.22, 0.16, 0.10],
+      "build": 1.10,
+      "height": 1.86,
+      "voice": "clear",
+      "accessories": ["shoulder_pads"]
+    },
+    "mira": {
+      "role": "villager",
+      "skin": [0.65, 0.45, 0.32],
+      "shirt": [0.54, 0.34, 0.18],
+      "pants": [0.20, 0.20, 0.25],
+      "hair": [0.15, 0.10, 0.06],
+      "build": 1.12,
+      "height": 1.80,
+      "voice": "neutral"
+    },
+    "zed": {
+      "role": "zombie",
+      "skin": [0.26, 0.62, 0.27],
+      "shirt": [0.24, 0.36, 0.23],
+      "pants": [0.25, 0.22, 0.19],
+      "hair": [0.16, 0.24, 0.11],
+      "build": 1.08,
+      "height": 1.80,
+      "voice": "deep"
+    },
+    "hero": {
+      "role": "hero",
+      "skin": [0.65, 0.45, 0.32],
+      "shirt": [0.20, 0.40, 0.80],
+      "pants": [0.20, 0.20, 0.25],
+      "hair": [0.15, 0.10, 0.06],
+      "build": 1.0,
+      "height": 1.80,
+      "voice": "neutral"
+    }
+  }
+}

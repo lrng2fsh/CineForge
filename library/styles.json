@@ -1,0 +1,24 @@
+{
+  "schema": "cineforge.library.styles.v1",
+  "description": "Original procedural visual style providers. Voxel is the default for backward compatibility.",
+  "styles": {
+    "voxel": {
+      "label": "Original voxel",
+      "default": true,
+      "provider": "integrations/godot/demo/style_voxel.gd",
+      "description": "Original box-block characters and props with nearest-filter procedural textures."
+    },
+    "lowpoly": {
+      "label": "Faceted low-poly",
+      "default": false,
+      "provider": "integrations/godot/demo/style_lowpoly.gd",
+      "description": "Low-segment faceted character, tree and rock meshes sharing the semantic rig."
+    },
+    "cartoon": {
+      "label": "Rounded 3D cartoon",
+      "default": false,
+      "provider": "integrations/godot/demo/style_cartoon.gd",
+      "description": "Smooth higher-segment spheres and capsule limbs/torso with rounded props."
+    }
+  }
+}

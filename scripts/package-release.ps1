@@ -40,7 +40,7 @@ function Copy-ItemChecked([string]$source, [string]$destination) {
     if ($parent) { New-Item -ItemType Directory -Force $parent | Out-Null }
     Copy-Item -LiteralPath $source -Destination $destination -Recurse -Force
 }
-foreach ($dir in @("docs", "scripts", "examples", "config", "applications", "engine", "tests")) {
+foreach ($dir in @("docs", "scripts", "examples", "config", "library", "benchmarks", "applications", "engine", "tests")) {
     Copy-ItemChecked (Join-Path $root $dir) (Join-Path $stage $dir)
 }
 foreach ($file in @("CMakeLists.txt", "AGENTS.md", "README.md")) {
@@ -81,6 +81,9 @@ licensing is confirmed.
    ``powershell -ExecutionPolicy Bypass -File scripts/render-story.ps1 -Story examples/cinematics.json -Godot <path-to-godot-console.exe> -SkipBuild -Preset final``
 4. Inspect the job manifest: ``build/jobs/<job-id>/manifest.json``; a stable copy is written
    to ``build/story/movie.mp4`` and ``build/story/manifest.json``.
+5. Creator commands: ``scripts/studio.ps1 -Command library|new|preview|edit|render`` with
+   checked-in ``library/`` presets and ``benchmarks/challenge-20.json``; see
+   ``docs/CREATOR_WORKFLOW.md`` and ``docs/STYLE_PROVIDERS.md``.
 
 Generated: $createdUtc
 Git revision: $revision

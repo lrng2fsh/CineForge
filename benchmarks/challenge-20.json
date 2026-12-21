@@ -1,0 +1,292 @@
+{
+  "schema": "cineforge.challenge.v1",
+  "description": "20 original independent 60-second challenge prompts based on docs/QUALITY_GATES.md; no per-story engine code.",
+  "duration_seconds": 60,
+  "fps": 30,
+  "cases": [
+    {
+      "id": "c01-delivery-handoff",
+      "title": "Delivery hand-off",
+      "category": "Delivery/hand-off dialogue",
+      "duration_seconds": 60,
+      "prompt": "Scene in village named haven at dusk. A guardian named Brann. A messenger named Tessa. An object named parcel near Brann. Brann takes parcel. Brann meets Tessa. Brann gives parcel to Tessa. Tessa looks happy. Tessa waves. Tessa says \"Thank you, Brann!\". Brann nods.",
+      "expected": {
+        "total_frames": 1800,
+        "min_scenes": 1,
+        "min_actors": 2,
+        "dialogue": true,
+        "objects": true
+      }
+    },
+    {
+      "id": "c02-forest-zombie",
+      "title": "Forest zombie encounter",
+      "category": "Forest zombie encounter",
+      "duration_seconds": 60,
+      "prompt": "Scene in forest named rainwood at night with fog. A hero named Ada. A zombie named Zed. Ada enters left. Zed walks right. Ada looks worried. Ada meets Zed. Ada draws a sword. Zed approaches Ada. Ada blocks Zed. Ada strikes Zed. Zed falls. Ada waits. Ada looks sad. Ada says \"Rest now, Zed!\". Ada leaves left.",
+      "expected": {
+        "total_frames": 1800,
+        "min_scenes": 1,
+        "min_actors": 2,
+        "dialogue": true,
+        "objects": false
+      }
+    },
+    {
+      "id": "c03-village-defense",
+      "title": "Village defense with named actors",
+      "category": "Village defense with named actors",
+      "duration_seconds": 60,
+      "prompt": "Scene in village named haven at night. A guardian named Brann. A zombie named Zed. A warrior named Sable. A villager named Mira. Brann meets Zed. Brann draws a sword. Sable waves. Brann blocks Zed. Brann strikes Zed. Zed falls. Mira looks worried. Brann looks happy. Sable waves.",
+      "expected": {
+        "total_frames": 1800,
+        "min_scenes": 1,
+        "min_actors": 4,
+        "dialogue": false,
+        "objects": false
+      }
+    },
+    {
+      "id": "c04-conflicting-objectives",
+      "title": "Two characters with conflicting objectives",
+      "category": "Two characters with conflicting objectives",
+      "duration_seconds": 60,
+      "prompt": "Scene in village named haven at dawn. A guardian named Brann. A messenger named Tessa. An object named map near Brann. Brann takes map. Tessa faces Brann. Brann faces Tessa. Tessa shakes head. Brann shakes head. Tessa waves. Brann says \"It is mine!\". Tessa says \"Give me the map!\".",
+      "expected": {
+        "total_frames": 1800,
+        "min_scenes": 1,
+        "min_actors": 2,
+        "dialogue": true,
+        "objects": true
+      }
+    },
+    {
+      "id": "c05-river-meeting",
+      "title": "A peaceful meeting by a river",
+      "category": "A peaceful meeting by a river",
+      "duration_seconds": 60,
+      "prompt": "Scene in river named riverbend at dawn with fog. A villager named Mira. An explorer named Ada. Ada enters right. Mira waits. Ada meets Mira. Mira faces Ada. Ada waves. Mira waves. Ada looks happy. Mira looks happy. Ada says \"Peaceful morning!\". Mira nods.",
+      "expected": {
+        "total_frames": 1800,
+        "min_scenes": 1,
+        "min_actors": 2,
+        "dialogue": true,
+        "objects": false
+      }
+    },
+    {
+      "id": "c06-mountain-travel",
+      "title": "Mountain travel",
+      "category": "Mountain travel",
+      "duration_seconds": 60,
+      "prompt": "Scene in mountain named summit at day with snow. An explorer named Ada. A villager named Mira. Ada enters left. Ada jumps. Ada looks surprised. Ada waits. Mira waves. Ada faces Mira. Ada nods. Ada looks happy. Ada says \"We made it!\".",
+      "expected": {
+        "total_frames": 1800,
+        "min_scenes": 1,
+        "min_actors": 2,
+        "dialogue": true,
+        "objects": false
+      }
+    },
+    {
+      "id": "c07-interior-conversation",
+      "title": "Interior conversation",
+      "category": "Interior conversation",
+      "duration_seconds": 60,
+      "prompt": "Scene in interior named hearth at night. A guardian named Brann. A messenger named Tessa. Brann waits. Tessa faces Brann. Brann faces Tessa. Brann nods. Tessa looks happy. Brann says \"Welcome home!\". Tessa says \"It is good to be back!\".",
+      "expected": {
+        "total_frames": 1800,
+        "min_scenes": 1,
+        "min_actors": 2,
+        "dialogue": true,
+        "objects": false
+      }
+    },
+    {
+      "id": "c08-sunrise-to-night",
+      "title": "Sunrise-to-night time progression",
+      "category": "Sunrise-to-night time progression",
+      "duration_seconds": 60,
+      "prompt": "Scene in forest named glade at dawn with fog. A hero named Ada. Ada waves. Ada looks happy. Ada walks right. Scene in forest named glade at dusk. Ada waits. Ada nods. Ada says \"The sun is setting!\". Scene in forest named glade at night. Ada looks surprised. Ada waves. Ada says \"Good night!\".",
+      "expected": {
+        "total_frames": 1800,
+        "min_scenes": 3,
+        "min_actors": 1,
+        "dialogue": true,
+        "objects": false
+      }
+    },
+    {
+      "id": "c09-return-location",
+      "title": "A return to a named location",
+      "category": "A return to a named location",
+      "duration_seconds": 60,
+      "prompt": "Scene in forest named glade at day. A guardian named Brann. A messenger named Tessa. An object named lantern near Brann. Brann takes lantern. Brann meets Tessa. Brann gives lantern to Tessa. Scene in village named haven at dusk. Tessa waves. Brann nods. Scene in forest named glade at day. Tessa gives lantern to Brann. Brann drops lantern. Brann waves.",
+      "expected": {
+        "total_frames": 1800,
+        "min_scenes": 3,
+        "min_actors": 2,
+        "dialogue": false,
+        "objects": true
+      }
+    },
+    {
+      "id": "c10-chase",
+      "title": "A chase with obstacle navigation",
+      "category": "A chase with obstacle navigation",
+      "duration_seconds": 60,
+      "prompt": "Scene in village named haven at day. A messenger named Tessa. A zombie named Zed. Tessa enters left. Zed enters right. Zed runs right. Tessa jumps. Zed falls. Tessa looks happy. Tessa waves. Tessa says \"Too slow!\".",
+      "expected": {
+        "total_frames": 1800,
+        "min_scenes": 1,
+        "min_actors": 2,
+        "dialogue": true,
+        "objects": false
+      }
+    },
+    {
+      "id": "c11-jump-recovery",
+      "title": "A jump and recovery",
+      "category": "A jump and recovery",
+      "duration_seconds": 60,
+      "prompt": "Scene in forest named glade at day. A warrior named Sable. Sable enters right. Sable runs left. Sable jumps. Sable falls. Sable looks sad. Sable waits. Sable recovers. Sable looks happy. Sable waves. Sable says \"Back on my feet!\"",
+      "expected": {
+        "total_frames": 1800,
+        "min_scenes": 1,
+        "min_actors": 1,
+        "dialogue": true,
+        "objects": false
+      }
+    },
+    {
+      "id": "c12-drop-retrieve",
+      "title": "A character drops and retrieves a prop",
+      "category": "A character drops and retrieves a prop",
+      "duration_seconds": 60,
+      "prompt": "Scene in forest named glade at day. An explorer named Ada. An object named compass near Ada. Ada takes compass. Ada walks right. Ada drops compass. Ada waits. Ada looks worried. Ada walks left. Ada walks right. Ada picks up compass. Ada looks happy. Ada waves. Ada says \"Found it!\"",
+      "expected": {
+        "total_frames": 1800,
+        "min_scenes": 1,
+        "min_actors": 1,
+        "dialogue": true,
+        "objects": true
+      }
+    },
+    {
+      "id": "c13-apology",
+      "title": "An emotionally expressive apology",
+      "category": "An emotionally expressive apology",
+      "duration_seconds": 60,
+      "prompt": "Scene in interior named hearth at dusk. A messenger named Tessa. A guardian named Brann. Tessa faces Brann. Tessa looks sad. Tessa looks worried. Brann looks angry. Tessa says \"I am sorry, Brann!\". Brann looks surprised. Brann nods. Brann looks happy. Tessa looks happy. Brann says \"I forgive you!\".",
+      "expected": {
+        "total_frames": 1800,
+        "min_scenes": 1,
+        "min_actors": 2,
+        "dialogue": true,
+        "objects": false
+      }
+    },
+    {
+      "id": "c14-misunderstanding",
+      "title": "A humorous misunderstanding",
+      "category": "A humorous misunderstanding",
+      "duration_seconds": 60,
+      "prompt": "Scene in village named haven at day. A villager named Mira. A messenger named Tessa. An object named pie near Mira. Mira takes pie. Mira meets Tessa. Tessa looks surprised. Mira gives pie to Tessa. Tessa looks happy. Tessa says \"I ordered a scarf!\". Mira looks surprised. Mira shakes head. Tessa waves.",
+      "expected": {
+        "total_frames": 1800,
+        "min_scenes": 1,
+        "min_actors": 2,
+        "dialogue": true,
+        "objects": true
+      }
+    },
+    {
+      "id": "c15-crowd-event",
+      "title": "A crowd or group event",
+      "category": "A crowd or group event",
+      "duration_seconds": 60,
+      "prompt": "Scene in village named haven at day. A guardian named Brann. A messenger named Tessa. A villager named Mira. A warrior named Sable. An explorer named Ada. A hero named Rowan. A villager named Niko. A villager named Pia. Brann waves. Tessa waves. Mira waves. Sable waves. Ada waves. Rowan waves. Niko waves. Pia waves. Brann looks happy. Tessa looks happy. Mira looks happy. Brann says \"Welcome, everyone!\"",
+      "expected": {
+        "total_frames": 1800,
+        "min_scenes": 1,
+        "min_actors": 8,
+        "dialogue": true,
+        "objects": false
+      }
+    },
+    {
+      "id": "c16-zombie-motion",
+      "title": "A non-human character with style-appropriate motion",
+      "category": "A non-human character with style-appropriate motion",
+      "duration_seconds": 60,
+      "prompt": "Scene in forest named glade at night. A zombie named Zed. An explorer named Ada. Zed waves. Ada looks surprised. Ada looks worried. Ada faces Zed. Zed nods. Zed falls. Zed recovers. Ada waves. Zed says \"Brains are overrated!\".",
+      "expected": {
+        "total_frames": 1800,
+        "min_scenes": 1,
+        "min_actors": 2,
+        "dialogue": true,
+        "objects": false
+      }
+    },
+    {
+      "id": "c17-quiet",
+      "title": "A quiet non-dialogue story",
+      "category": "A quiet non-dialogue story",
+      "duration_seconds": 60,
+      "prompt": "Scene in mountain named summit at dawn with snow. A guardian named Brann. An explorer named Ada. Brann enters left. Ada enters right. Brann meets Ada. Ada faces Brann. Brann nods. Ada waves. Brann looks happy. Ada looks happy. Brann waves. Ada nods.",
+      "expected": {
+        "total_frames": 1800,
+        "min_scenes": 1,
+        "min_actors": 2,
+        "dialogue": false,
+        "objects": false
+      }
+    },
+    {
+      "id": "c18-multilingual",
+      "title": "A multilingual conversation with subtitles/speech",
+      "category": "A multilingual conversation with subtitles/speech",
+      "duration_seconds": 60,
+      "prompt": "Scene in river named riverbend at day. A messenger named Tessa. A guardian named Brann. Tessa faces Brann. Brann faces Tessa. Tessa says \"Hola, amigo!\". Brann says \"Bonjour, mon ami!\". Tessa waves. Brann nods. Tessa looks happy. Brann looks happy.",
+      "expected": {
+        "total_frames": 1800,
+        "min_scenes": 1,
+        "min_actors": 2,
+        "dialogue": true,
+        "objects": false
+      }
+    },
+    {
+      "id": "c19-mystery",
+      "title": "A mystery requiring coherent scene continuity",
+      "category": "A mystery requiring coherent scene continuity",
+      "duration_seconds": 60,
+      "prompt": "Scene in forest named glade at night with fog. An explorer named Ada. A villager named Mira. An object named key near Mira. Ada enters left. Mira takes key. Mira walks right. Ada meets Mira. Mira faces Ada. Mira says \"The gate is locked!\". Ada looks surprised. Scene in interior named hearth at night. Ada waves. Mira nods. Scene in forest named glade at night with fog. Mira gives key to Ada. Ada drops key. Ada waves. Ada says \"The clue was here all along!\".",
+      "expected": {
+        "total_frames": 1800,
+        "min_scenes": 3,
+        "min_actors": 2,
+        "dialogue": true,
+        "objects": true
+      }
+    },
+    {
+      "id": "c20-two-styles",
+      "title": "A story rendered in two distinct supported visual styles",
+      "category": "A story rendered in two distinct supported visual styles",
+      "duration_seconds": 60,
+      "prompt": "Scene in forest named glade at dusk with fog. A guardian named Brann. A messenger named Tessa. Brann waves. Tessa looks happy. Brann walks left. Tessa waves. Brann nods. Tessa says \"See you soon!\"",
+      "expected": {
+        "total_frames": 1800,
+        "min_scenes": 1,
+        "min_actors": 2,
+        "dialogue": true,
+        "objects": false
+      },
+      "styles": [
+        "voxel",
+        "cartoon"
+      ]
+    }
+  ]
+}

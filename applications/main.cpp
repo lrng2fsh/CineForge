@@ -1,5 +1,6 @@
 #include "core.hpp"
 #include "planner.hpp"
+#include "studio.hpp"
 #include "story_document.hpp"
 #include "text_director.hpp"
 #include <charconv>
@@ -126,6 +127,61 @@ int main(int argc,char** argv){
    write_text_file(std::filesystem::path(output),resolved);
    std::cout<<"Resolved story: "<<output<<'\n';return 0;
   }
-  throw std::invalid_argument("usage: cineforge plan --prompt TEXT | --prompt-file PATH [--duration SECONDS] --output PATH | cineforge capabilities [--output PATH] | cineforge validate-script --prompt TEXT | --prompt-file PATH [--duration SECONDS] [--output PATH] | cineforge resolve-story --input PATH --output PATH");
+  if(command=="story-info"){
+   std::string input,output;
+   for(int i=2;i<argc;i+=2){
+    if(i+1>=argc)throw std::invalid_argument("missing argument value");
+    std::string key=argv[i],value=argv[i+1];
+    if(key=="--input"){
+     if(!input.empty())throw std::invalid_argument("duplicate input");
+     input=value;
+    }else if(key=="--output"){
+     if(!output.empty())throw std::invalid_argument("duplicate output");
+     output=value;
+    }else throw std::invalid_argument("unknown option: "+key);
+   }
+   if(input.empty())throw std::invalid_argument("input required");
+   auto source=read_text_file(std::filesystem::path(input),16u*1024u*1024u,"cannot read story file");
+   auto json=cineforge::story_info_json(source);
+   if(output.empty())std::cout<<json<<'\n';
+   else{write_text_file(std::filesystem::path(output),json);std::cout<<"Story info: "<<output<<'\n';}
+   return 0;
+  }
+  if(command=="story-edit"){
+   std::string input,output;
+   cineforge::StoryEdit edit;
+   for(int i=2;i<argc;i+=2){
+    if(i+1>=argc)throw std::invalid_argument("missing argument value");
+    std::string key=argv[i],value=argv[i+1];
+    if(key=="--input"){
+     if(!input.empty())throw std::invalid_argument("duplicate input");
+     input=value;
+    }else if(key=="--output"){
+     if(!output.empty())throw std::invalid_argument("duplicate output");
+     output=value;
+    }else if(key=="--style"){
+     if(edit.has_style())throw std::invalid_argument("duplicate style");
+     edit.style=value;
+    }else if(key=="--dialogue-mode"){
+     if(edit.has_dialogue_mode())throw std::invalid_argument("duplicate dialogue mode");
+     edit.dialogue_mode=value;
+    }else if(key=="--scene"){
+     if(edit.has_scene())throw std::invalid_argument("duplicate scene");
+     edit.scene=value;
+    }else if(key=="--time"){
+     if(edit.has_time())throw std::invalid_argument("duplicate time");
+     edit.time=value;
+    }else if(key=="--weather"){
+     if(edit.has_weather())throw std::invalid_argument("duplicate weather");
+     edit.weather=value;
+    }else throw std::invalid_argument("unknown option: "+key);
+   }
+   if(input.empty()||output.empty())throw std::invalid_argument("input and output required");
+   auto source=read_text_file(std::filesystem::path(input),16u*1024u*1024u,"cannot read story file");
+   auto json=cineforge::edit_story_json(source,edit);
+   write_text_file(std::filesystem::path(output),json);
+   std::cout<<"Edited story: "<<output<<'\n';return 0;
+  }
+  throw std::invalid_argument("usage: cineforge plan --prompt TEXT | --prompt-file PATH [--duration SECONDS] --output PATH | cineforge capabilities [--output PATH] | cineforge validate-script --prompt TEXT | --prompt-file PATH [--duration SECONDS] [--output PATH] | cineforge resolve-story --input PATH --output PATH | cineforge story-info --input PATH [--output PATH] | cineforge story-edit --input PATH --output PATH [--style STYLE] [--dialogue-mode MODE] [--scene ID] [--time TIME] [--weather WEATHER]");
  }catch(const std::exception& e){std::cerr<<"CineForge: "<<e.what()<<'\n';return 1;}
 }

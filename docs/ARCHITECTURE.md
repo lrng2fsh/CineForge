@@ -1,4 +1,4 @@
-﻿# Architecture (current at P8 complete; P9 next)
+﻿# Architecture (current at P9 complete; future refinements)
 
 CineForge is a C++20 procedural animation and cinematic rendering engine, not a video diffusion model. The current pipeline runs end to end from a constrained English script to a versioned scene plan, then through Godot and FFmpeg.
 
@@ -25,10 +25,10 @@ User intent / constrained English
 | Asset and world generation | engine/assets.hpp, engine/asset_import.hpp, engine/sha256.hpp, world.hpp, stage.hpp, layout.hpp | Procedural character recipes/registry/accessories and role contracts; authorized bounded PNG/OBJ imports with provenance and SHA-256 verification; seeded stage recipes and obstacles |
 | Spatial / object / camera | engine/navigation.hpp, objects.hpp, shots.hpp, composition.hpp | Route validation, interactions, shot evaluation |
 | Multi-scene state | engine/story.hpp, engine/story_document.hpp, engine/json.hpp, text_director.cpp, scripts/render-story.ps1 | Native story resolver is the validated continuity source for story JSON; planner emits matching per-location state and object events; render script invokes the resolver instead of duplicating rules |
-| Native CLI | applications/main.cpp, CMakeLists.txt | No-arg motion demo and `plan` command; not itself a movie encoder |
+| Native CLI | applications/main.cpp, engine/studio.hpp, CMakeLists.txt | No-arg motion demo, `plan`, capability/validation/resolution and `story-info`/`story-edit` creator commands; not itself a movie encoder |
 | Godot native bridge | integrations/godot/extension.cpp, CMakeLists.txt | Typed data conversion, scene compilation, geometry and timeline export via GDExtension |
 | Renderer | integrations/godot/demo/main.gd, combat_rig.gd, dialogue.gd, visual_style.gd, style_voxel.gd, style_lowpoly.gd, style_cartoon.gd | Procedural mesh/materials, style providers sharing the semantic rig contract, actor pose playback, world, camera, lighting, audio/bubbles |
-| Tooling | scripts/build-windows.ps1, render-windows.ps1, render-story.ps1, generate-windows.ps1, synthesize-dialogue.py | Incremental builds, single/multi-clip rendering, optional LLM translation and speech preprocessing with character-style/provider voice resolution |
+| Tooling | scripts/build-windows.ps1, render-windows.ps1, render-story.ps1, generate-windows.ps1, studio.ps1, benchmark-challenges.ps1, package-release.ps1, synthesize-dialogue.py | Incremental builds, single/multi-clip rendering, CLI creator workflow (libraries/preview/edit/preview-final render), 20-story challenge benchmark, release packaging, optional LLM translation and speech preprocessing with character-style/provider voice resolution |
 
 The adapter pins godot-cpp 4.3 stable; MSVC build configuration is isolated to avoid CRT/iterator-debug mismatch. The current Compatibility renderer and 720p/30 fps baseline target a modest GPU. Do not change the pin or renderer without a documented, validated compatibility/performance reason.
 
