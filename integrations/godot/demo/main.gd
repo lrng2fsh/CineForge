@@ -188,12 +188,40 @@ func add_prop(p: Dictionary):
 	else:
 		box(self, Vector3(0.8,0.5,0.7)*scale_factor, pos+Vector3(0,0.25,0)*scale_factor, Color(0.51,0.56,0.59), "stone")
 func _ready():
-	get_window().size = Vector2i(1280, 720)
+	var target_size := Vector2i(1280, 720)
+	var movie_path := "res://movie.json"
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--movie="):
+			movie_path = arg.substr(8)
+		elif arg.begins_with("--size="):
+			var parts := arg.substr(7).split("x", false)
+			if parts.size() != 2 or not parts[0].is_valid_int() or not parts[1].is_valid_int():
+				push_error("Invalid --size argument: " + arg)
+				get_tree().quit(11)
+				return
+			var width := int(parts[0])
+			var height := int(parts[1])
+			if width < 160 or height < 90 or width > 4096 or height > 4096:
+				push_error("--size out of bounds: " + arg)
+				get_tree().quit(11)
+				return
+			target_size = Vector2i(width, height)
+		else:
+			push_error("Unknown render argument: " + arg)
+			get_tree().quit(11)
+			return
+	get_window().size = target_size
 	var bridge = ClassDB.instantiate("CineForgeBridge")
 	if bridge == null:
 		get_tree().quit(1)
 		return
-	var doc = JSON.parse_string(FileAccess.get_file_as_string("res://movie.json"))
+	var movie_file := FileAccess.open(movie_path, FileAccess.READ)
+	if movie_file == null:
+		push_error("Cannot open movie JSON: " + movie_path)
+		get_tree().quit(5)
+		return
+	var doc = JSON.parse_string(movie_file.get_as_text())
+	movie_file.close()
 	if not doc is Dictionary:
 		get_tree().quit(5)
 		return
