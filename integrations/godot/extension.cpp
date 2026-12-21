@@ -330,7 +330,7 @@ public:
  }
  auto timeline=cineforge::compile_movie(m);
  std::vector<cineforge::ShotIR> shots;
- if(doc.has("shots")){if(doc["shots"].get_type()!=Variant::ARRAY)return out;Array list=doc["shots"];if(list.size()>10000)return out;for(int i=0;i<list.size();++i){if(list[i].get_type()!=Variant::DICTIONARY)return out;Dictionary q=list[i];shots.push_back({number(q["begin"]),number(q["end"]),str(q["kind"]),q.has("actor")?str(q["actor"]):std::string{},q.has("blend")?number(q["blend"]):0u});}}
+ if(doc.has("shots")){if(doc["shots"].get_type()!=Variant::ARRAY)return out;Array list=doc["shots"];if(list.size()>10000)return out;for(int i=0;i<list.size();++i){if(list[i].get_type()!=Variant::DICTIONARY)return out;Dictionary q=list[i];check_keys(q,{"begin","end","kind","actor","blend","distance","height","side","repair"},"shot");auto opt_number=[&](const char* key,double fallback){if(!q.has(key))return fallback;Variant v=q[key];if(v.get_type()!=Variant::INT&&v.get_type()!=Variant::FLOAT)throw std::invalid_argument("shot number");double d=double(v);if(!std::isfinite(d))throw std::invalid_argument("shot number");return d;};cineforge::ShotIR shot{number(q["begin"]),number(q["end"]),str(q["kind"]),q.has("actor")?str(q["actor"]):std::string{},q.has("blend")?number(q["blend"]):0u};shot.distance=opt_number("distance",0.0);shot.height=opt_number("height",0.15);shot.side=opt_number("side",0.3);if(q.has("repair")){if(q["repair"].get_type()!=Variant::BOOL)throw std::invalid_argument("shot repair");shot.repair=bool(q["repair"]);}shots.push_back(shot);}}
  if(!doc.has("shots")){
  std::vector<cineforge::DialogueCue> cues;
  if(doc.has("dialogue")){if(doc["dialogue"].get_type()!=Variant::ARRAY)return out;Array list=doc["dialogue"];if(list.size()>10000)return out;for(int i=0;i<list.size();++i){if(list[i].get_type()!=Variant::DICTIONARY)return out;Dictionary q=list[i];cues.push_back({number(q["begin"]),number(q["end"]),str(q["actor"])});}}
@@ -338,7 +338,11 @@ public:
  }
  cineforge::direct_shots(timeline,shots);
  if(!doc.has("shots")){
- for(auto& frame:timeline)frame.camera=cineforge::compose_camera(frame.camera,frame.target,stage.props);
+ for(auto& frame:timeline)frame.camera=cineforge::compose_camera(frame.camera,frame.target,stage.props,stage.obstacles);
+ }else{
+ for(auto& shot:shots)if(shot.repair)for(unsigned t=shot.begin;t<shot.end&&t<timeline.size();++t){
+  auto& frame=timeline[t];frame.camera=cineforge::compose_camera(frame.camera,frame.target,stage.props,stage.obstacles);
+ }
  }
  auto object_frames=cineforge::compile_objects(timeline,objects,events);
  size_t tick=0;

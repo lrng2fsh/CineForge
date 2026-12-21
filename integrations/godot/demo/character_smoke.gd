@@ -165,6 +165,24 @@ func _run():
 		or absf(float(presence_frames[20]["actors"][0].get("presence_x", 1.0))) > 0.001:
 		_fail(20, "Presence visibility or entry slide metadata invalid")
 		return
+	# Editable shot framing overrides pass through the bridge and validate bounds.
+	var shot_scene := {
+		"version": 1, "fps": 30, "ticks": 30,
+		"actors": [{"id": "a", "start": [0, 0, 0]}],
+		"actions": [{"kind": "face", "actor": "a", "begin": 0, "end": 1, "destination": [0, 0, 0]}],
+		"shots": [{"begin": 0, "end": 31, "kind": "close", "actor": "a", "blend": 0,
+			"distance": 4.0, "height": 1.0, "side": -0.5}]
+	}
+	var shot_frames: Array = bridge.compile_scene(shot_scene)
+	if shot_frames.size() != 31 or not (shot_frames[0]["camera"] as Vector3).is_equal_approx(Vector3(-2.0, 2.55, 4.0)) \
+		or not (shot_frames[0]["target"] as Vector3).is_equal_approx(Vector3(0.0, 1.55, 0.0)):
+		_fail(21, "Editable shot framing overrides were not applied")
+		return
+	var bad_shot: Dictionary = shot_scene.duplicate(true)
+	bad_shot["shots"][0]["distance"] = 0.5
+	if not bridge.compile_scene(bad_shot).is_empty():
+		_fail(22, "Out-of-range shot framing was accepted")
+		return
 	# Actual actor construction attaches accessories to the head or torso root.
 	var builder = preload("res://main.gd").new()
 	var stage := Node3D.new()

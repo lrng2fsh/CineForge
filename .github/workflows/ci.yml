@@ -62,6 +62,10 @@ jobs:
           $crowd = Get-Content -Raw build\resolved-desert-crowd.json | ConvertFrom-Json
           if ($crowd.scenes.Count -ne 1 -or $crowd.scenes[0].actors.Count -ne 8 -or $crowd.scenes[0].world.biome -ne "desert") { throw "Expected eight-actor desert scene" }
           if ("nod" -notin $crowd.scenes[0].actions.kind -or "shake" -notin $crowd.scenes[0].actions.kind) { throw "Expected head gesture actions" }
+          & .\build\Release\cineforge.exe resolve-story --input examples\cinematics.json --output build\resolved-cinematics.json
+          if ($LASTEXITCODE -ne 0) { throw "Story cinematics resolver failed" }
+          $cinematics = Get-Content -Raw build\resolved-cinematics.json | ConvertFrom-Json
+          if ($cinematics.scenes.Count -ne 2 -or $cinematics.scenes[1].shots.Count -ne 4) { throw "Expected editable cinematic shots" }
       - name: Windows character factory planner smoke
         if: runner.os == 'Windows'
         shell: powershell
