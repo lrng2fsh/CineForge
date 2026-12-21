@@ -1,6 +1,7 @@
 #pragma once
 #include "assets.hpp"
 #include "capabilities.hpp"
+#include "objects.hpp"
 #include "stage.hpp"
 #include "director.hpp"
 #include <map>
@@ -12,6 +13,8 @@ struct TextScene {
  std::string location="forest";
  WorldRecipe world;
  std::vector<ActionIR> actions;
+ std::vector<ObjectIR> objects;
+ std::vector<ObjectEvent> object_events;
  struct Line { DialogueCue cue; std::string text; };
  std::vector<Line> dialogue;
 };

@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$Story,[string]$Godot="godot",[switch]$SkipBuild)
+param([Parameter(Mandatory=$true)][string]$Story,[string]$Godot="godot",[switch]$SkipBuild,[string]$Resolver="")
 $ErrorActionPreference="Stop"
 $root=Split-Path -Parent $PSScriptRoot
 $project=Join-Path $root "integrations/godot/demo"
@@ -6,44 +6,35 @@ $movie=Join-Path $project "movie.json"
 if($SkipBuild -and !(Test-Path -LiteralPath (Join-Path $project "bin/cineforge.dll") -PathType Leaf)){throw "Missing staged extension. Run build-windows.ps1 first."}
 Get-Command ffmpeg -ErrorAction Stop | Out-Null
 $storyPath=(Resolve-Path $Story).Path
-$doc=Get-Content -Raw $storyPath | ConvertFrom-Json
-if (!$doc.scenes -or $doc.scenes.Count -gt 128) {throw "Invalid scene list"}
 $out=Join-Path $root "build/story"
 New-Item -ItemType Directory -Force $out | Out-Null
-$backup=[IO.File]::ReadAllBytes($movie)
-# Resolve consecutive same-location actor and dropped-object continuity before hashing.
-$positions=@{}
-$swords=@{}
-$objectPositions=@{}
-$location=$null
-foreach($scene in $doc.scenes){
- if($doc.appearances){
-  $scene | Add-Member -NotePropertyName appearances -NotePropertyValue $doc.appearances -Force
- }
- if(!$scene.location -or $scene.location -ne $location){$positions=@{};$swords=@{};$objectPositions=@{}}
- foreach($actor in $scene.actors){
-  if($positions.ContainsKey($actor.id)){$actor.start=$positions[$actor.id]}
-  if($swords.ContainsKey($actor.id)){
-   # Equipment persists at the same location; no implicit sheathing.
-   $actor | Add-Member -NotePropertyName sword -NotePropertyValue $swords[$actor.id] -Force
-  }
-  $swords[$actor.id]=[bool]$actor.sword -or @($scene.actions | Where-Object {$_.kind -eq "draw_sword" -and $_.actor -eq $actor.id}).Count -gt 0
-  $positions[$actor.id]=$actor.start
-  foreach($move in @($scene.actions | Where-Object {($_.kind -eq "move" -or $_.kind -eq "run") -and $_.actor -eq $actor.id} | Sort-Object end)){
-   $positions[$actor.id]=$move.destination
-  }
- }
- foreach($obj in $scene.objects){
-  if($objectPositions.ContainsKey($obj.id)){$obj.position=$objectPositions[$obj.id]}
-  $objectPositions[$obj.id]=$obj.position
-  $events=@($scene.object_events | Where-Object {$_.object -eq $obj.id} | Sort-Object tick)
-  if($events.Count -gt 0){
-   # Object event state must be resolved by the native compiler; do not guess.
-   $objectPositions.Remove($obj.id)
-  }
- }
- $location=$scene.location
+function Run([string]$exe,[string[]]$argv){
+ $previous=$ErrorActionPreference
+ $ErrorActionPreference="Continue"
+ try { & $exe @argv } finally { $ErrorActionPreference=$previous }
+ if($LASTEXITCODE -ne 0){throw "$exe failed: $LASTEXITCODE"}
 }
+# Continuity is resolved by the native story compiler, the single source of truth.
+$resolverExe=$Resolver
+if(!$resolverExe){
+ $resolverExe=Join-Path $root "build/director/Release/cineforge.exe"
+ $resolverBuild=Join-Path $root "build/director"
+ $needsResolver=!(Test-Path -LiteralPath $resolverExe -PathType Leaf)
+ if(!$needsResolver){
+  $stamp=(Get-Item -LiteralPath $resolverExe).LastWriteTimeUtc
+  $newer=@(Get-ChildItem -LiteralPath (Join-Path $root "engine"),(Join-Path $root "applications"),(Join-Path $root "CMakeLists.txt") -Recurse -File | Where-Object {$_.LastWriteTimeUtc -gt $stamp})
+  $needsResolver=$newer.Count -gt 0
+ }
+ if($needsResolver){
+  Run "cmake" @("-S",$root,"-B",$resolverBuild,"-G","Visual Studio 17 2022","-A","x64")
+  Run "cmake" @("--build",$resolverBuild,"--config","Release","--target","cineforge")
+ }
+} elseif(!(Test-Path -LiteralPath $resolverExe -PathType Leaf)){throw "Resolver not found: $resolverExe"}
+$resolvedStory=Join-Path $out "resolved-story.json"
+Run $resolverExe @("resolve-story","--input",$storyPath,"--output",$resolvedStory)
+$doc=Get-Content -Raw $resolvedStory | ConvertFrom-Json
+if(!$doc.scenes -or $doc.scenes.Count -gt 128){throw "Invalid scene list"}
+$backup=[IO.File]::ReadAllBytes($movie)
 $utf8=New-Object System.Text.UTF8Encoding($false)
 $clips=@()
 # Cache only silent scenes; external speech assets need their own dependency tracking.
@@ -54,10 +45,6 @@ $cacheAllowed= !$dirty
 $sha=[Security.Cryptography.SHA256]::Create()
 function Key([string]$value){
  return [BitConverter]::ToString($sha.ComputeHash($utf8.GetBytes($value))).Replace("-","").ToLowerInvariant()
-}
-function Run([string]$exe,[string[]]$argv){
- & $exe @argv
- if($LASTEXITCODE -ne 0){throw "$exe failed: $LASTEXITCODE"}
 }
 try {
  $i=0

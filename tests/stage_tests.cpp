@@ -41,7 +41,7 @@ int main(){
  auto& a=story.scenes[0];auto& b=story.scenes[1];auto& c=story.scenes[2];auto& d=story.scenes[3];
  check(a.location=="haven"&&b.location=="haven"&&d.location=="haven"&&a.world.seed==d.world.seed,"location persistence");
  check(a.world.time=="dusk"&&b.world.time=="dusk"&&d.world.time=="night"&&c.world.fog,"lighting settings");
- check(b.movie.actors[0].start.x==-1.5&&c.movie.actors[0].start.x==0&&d.movie.actors[0].start.x==0,"scene transition positions");
+ check(b.movie.actors[0].start.x==-1.5&&c.movie.actors[0].start.x==0&&d.movie.actors[0].start.x==-1.5,"scene transition positions");
  check(equal(generate_stage(a.world),generate_stage(d.world)),"revisit geometry");
  check(story_json(story).find("\"biome\":\"river\"")!=std::string::npos,"world serialization");
  unsigned frames=0;for(auto& scene:story.scenes)frames+=scene.movie.ticks+1;

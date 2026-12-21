@@ -41,6 +41,17 @@ jobs:
           if ($story.scenes.Count -ne 3) { throw "Expected three worlds" }
           if ($story.scenes[0].world.seed -ne $story.scenes[2].world.seed) { throw "Location seed did not persist" }
           if (!$story.scenes[1].world.fog) { throw "Expected fog" }
+      - name: Windows story resolver smoke
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          & .\build\Release\cineforge.exe resolve-story --input examples\continuity.json --output build\resolved-continuity.json
+          if ($LASTEXITCODE -ne 0) { throw "Story resolver failed" }
+          $story = Get-Content -Raw build\resolved-continuity.json | ConvertFrom-Json
+          if ($story.scenes.Count -ne 4) { throw "Expected four resolved scenes" }
+          if ([math]::Abs([double]$story.scenes[3].objects[0].position[0] - 1.0) -gt 0.001) { throw "Expected revisited dropped object" }
+          if ([math]::Abs([double]$story.scenes[3].actors[0].start[0] + 0.2) -gt 0.001) { throw "Expected revisited actor state" }
+          if ($story.scenes[2].objects) { throw "Expected dropped object to remain at its location" }
       - name: Windows character factory planner smoke
         if: runner.os == 'Windows'
         shell: powershell

@@ -1,4 +1,4 @@
-﻿# Architecture (current at Character Factory V3 / P2)
+﻿# Architecture (current at P3 continuity slice; P2 complete)
 
 CineForge is a C++20 procedural animation and cinematic rendering engine, not a video diffusion model. The current pipeline runs end to end from a constrained English script to a versioned scene plan, then through Godot and FFmpeg.
 
@@ -24,7 +24,7 @@ User intent / constrained English
 | Capability and text planning | engine/capabilities.hpp, text_director.*, director.hpp | Action expansion, restricted English grammar, dialogue-based shots |
 | Asset and world generation | engine/assets.hpp, engine/asset_import.hpp, engine/sha256.hpp, world.hpp, stage.hpp, layout.hpp | Procedural character recipes/registry/accessories and role contracts; authorized bounded PNG/OBJ imports with provenance and SHA-256 verification; seeded stage recipes and obstacles |
 | Spatial / object / camera | engine/navigation.hpp, objects.hpp, shots.hpp, composition.hpp | Route validation, interactions, shot evaluation |
-| Multi-scene state | engine/story.hpp, text_director.cpp, scripts/render-story.ps1 | Native continuity prototype and currently used planner/PowerShell state resolution |
+| Multi-scene state | engine/story.hpp, engine/story_document.hpp, engine/json.hpp, text_director.cpp, scripts/render-story.ps1 | Native story resolver is the validated continuity source for story JSON; planner emits matching per-location state and object events; render script invokes the resolver instead of duplicating rules |
 | Native CLI | applications/main.cpp, CMakeLists.txt | No-arg motion demo and `plan` command; not itself a movie encoder |
 | Godot native bridge | integrations/godot/extension.cpp, CMakeLists.txt | Typed data conversion, scene compilation, geometry and timeline export via GDExtension |
 | Renderer | integrations/godot/demo/main.gd, combat_rig.gd, dialogue.gd, visual_style.gd | Procedural mesh/materials, actor pose playback, world, camera, lighting, audio/bubbles |
@@ -36,7 +36,7 @@ The adapter pins godot-cpp 4.3 stable; MSVC build configuration is isolated to a
 - Planning describes **what happens**, not GPU commands or arbitrary executable code. Validate untrusted plans; an unsupported request must fail with actionable feedback.
 - Native simulation owns semantic actions, time/positions, scene identity, attachment/continuity and motion intent. Rendering consumes samples; do not encode narrative rules in GDScript or renderer-specific JSON.
 - Data-driven styles must share a semantic/rig contract. Today the voxel rig is hard-coded primitive geometry; introduce canonical roles, joint/attachment contracts and style providers incrementally rather than rewriting the core for cartoons.
-- The current multi-scene runner duplicates some continuity logic from the separate native story compiler. This is technical debt, not a desirable architecture. Migrate to one validated ownership path with compatibility tests.
+- Story continuity is owned by native code (`story_document.hpp`/`story.hpp`). `scripts/render-story.ps1` only invokes `cineforge resolve-story`; do not reintroduce PowerShell continuity rules. The text planner still builds its scenes incrementally for grammar scheduling and is tested to agree with the resolver on revisited/dropped state.
 - The optional translator is a Chat Completions-compatible endpoint returning restricted English clauses; no mandatory LLM. It is not a fully validated long-form story generator. Speech tools are separate and opt-in.
 - Character imports are local-only and limited to verified PNG textures and restricted static OBJ geometry. The declared license/provenance is required metadata, not an automatic legal determination. Actual external speech-provider execution and end-to-end audio mux remain outside the P2 verification.
 

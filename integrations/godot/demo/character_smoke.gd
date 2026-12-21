@@ -125,6 +125,31 @@ func _run():
 	if not bridge.compile_scene(bad_scene).is_empty():
 		_fail(12, "compile_scene accepted an invalid role in appearances")
 		return
+	# Owned objects start in an actor's hand and follow that actor across ticks.
+	var object_scene := {
+		"version": 1, "fps": 30, "ticks": 30,
+		"actors": [{"id": "a", "start": [0, 0, 0]}],
+		"objects": [{"id": "box", "position": [0.15, 0, 0], "owner": "a"}],
+		"actions": [{"kind": "move", "actor": "a", "begin": 0, "end": 30, "destination": [2, 0, 0]}]
+	}
+	var carried_frames: Array = bridge.compile_scene(object_scene)
+	if carried_frames.size() != 31 or str(carried_frames[0]["objects"][0]["owner"]) != "a" \
+		or str(carried_frames[30]["objects"][0]["owner"]) != "a" \
+		or (carried_frames[30]["objects"][0]["position"] as Vector3).distance_to(carried_frames[0]["objects"][0]["position"]) < 0.5:
+		_fail(18, "Owned object did not follow its actor")
+		return
+	var dropped_scene: Dictionary = object_scene.duplicate(true)
+	dropped_scene["objects"][0].erase("owner")
+	dropped_scene["objects"][0]["position"] = [0.15, 0, 0]
+	dropped_scene["object_events"] = [
+		{"tick": 0, "kind": "pickup", "object": "box", "actor": "a"},
+		{"tick": 30, "kind": "drop", "object": "box", "actor": "a"}
+	]
+	var dropped_frames: Array = bridge.compile_scene(dropped_scene)
+	if dropped_frames.size() != 31 or str(dropped_frames[30]["objects"][0]["owner"]) != "" \
+		or absf(float(dropped_frames[30]["objects"][0]["position"].x) - 2.0) > 0.01:
+		_fail(19, "Dropped object did not restore world position")
+		return
 	# Actual actor construction attaches accessories to the head or torso root.
 	var builder = preload("res://main.gd").new()
 	var stage := Node3D.new()

@@ -1,10 +1,31 @@
 #include "core.hpp"
+#include "story_document.hpp"
 #include "text_director.hpp"
 #include <charconv>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <iterator>
+
+namespace {
+std::string read_text_file(const std::filesystem::path& path,std::size_t max_bytes,const char* error){
+ std::ifstream in(path,std::ios::binary);
+ if(!in)throw std::runtime_error(error);
+ std::string value;
+ char c;
+ while(in.get(c)){
+  if(value.size()>=max_bytes)throw std::invalid_argument("input too large");
+  value+=c;
+ }
+ if(in.bad())throw std::runtime_error(error);
+ if(value.starts_with("\xef\xbb\xbf"))value.erase(0,3);
+ return value;
+}
+void write_text_file(const std::filesystem::path& path,const std::string& content){
+ std::ofstream out(path,std::ios::binary|std::ios::trunc);
+ if(!out||!(out<<content)||!(out.flush()))throw std::runtime_error("cannot write output");
+}
+}
 
 int main(int argc,char** argv){
  if(argc==1){
@@ -13,37 +34,52 @@ int main(int argc,char** argv){
   return 0;
  }
  try{
-  if(std::string_view(argv[1])!="plan")throw std::invalid_argument("usage: cineforge plan --prompt TEXT | --prompt-file PATH [--duration SECONDS] --output PATH");
-  std::string prompt,output;
-  unsigned duration=12;bool supplied=false,duration_supplied=false;
-  for(int i=2;i<argc;i+=2){
-   if(i+1>=argc)throw std::invalid_argument("missing argument value");
-   std::string key=argv[i],value=argv[i+1];
-   if(key=="--prompt"||key=="--prompt-file"){
-    if(supplied)throw std::invalid_argument("provide only one prompt");
-    supplied=true;
-    if(key=="--prompt")prompt=value;
-    else{
-     std::ifstream in(std::filesystem::path(value),std::ios::binary);
-     if(!in)throw std::runtime_error("cannot open prompt file");
-     char c;while(in.get(c)){if(prompt.size()==16003)throw std::invalid_argument("prompt too large");prompt+=c;}
-     if(in.bad())throw std::runtime_error("cannot read prompt file");
-     if(prompt.starts_with("\xef\xbb\xbf"))prompt.erase(0,3);
-    }
-   }else if(key=="--duration"){
-    if(duration_supplied)throw std::invalid_argument("duplicate duration");
-    duration_supplied=true;
-    auto [ptr,ec]=std::from_chars(value.data(),value.data()+value.size(),duration);
-    if(ec!=std::errc{}||ptr!=value.data()+value.size())throw std::invalid_argument("invalid duration");
-   }else if(key=="--output"){
-    if(!output.empty())throw std::invalid_argument("duplicate output");
-    output=value;
-   }else throw std::invalid_argument("unknown option: "+key);
+  std::string_view command=argv[1];
+  if(command=="plan"){
+   std::string prompt,output;
+   unsigned duration=12;bool supplied=false,duration_supplied=false;
+   for(int i=2;i<argc;i+=2){
+    if(i+1>=argc)throw std::invalid_argument("missing argument value");
+    std::string key=argv[i],value=argv[i+1];
+    if(key=="--prompt"||key=="--prompt-file"){
+     if(supplied)throw std::invalid_argument("provide only one prompt");
+     supplied=true;
+     if(key=="--prompt")prompt=value;
+     else prompt=read_text_file(std::filesystem::path(value),16003,"cannot read prompt file");
+    }else if(key=="--duration"){
+     if(duration_supplied)throw std::invalid_argument("duplicate duration");
+     duration_supplied=true;
+     auto [ptr,ec]=std::from_chars(value.data(),value.data()+value.size(),duration);
+     if(ec!=std::errc{}||ptr!=value.data()+value.size())throw std::invalid_argument("invalid duration");
+    }else if(key=="--output"){
+     if(!output.empty())throw std::invalid_argument("duplicate output");
+     output=value;
+    }else throw std::invalid_argument("unknown option: "+key);
+   }
+   if(!supplied||output.empty())throw std::invalid_argument("prompt and output required");
+   auto json=cineforge::story_json(cineforge::plan_text(prompt,duration));
+   write_text_file(std::filesystem::path(output),json);
+   std::cout<<"Story plan: "<<output<<'\n';return 0;
   }
-  if(!supplied||output.empty())throw std::invalid_argument("prompt and output required");
-  auto json=cineforge::story_json(cineforge::plan_text(prompt,duration));
-  std::ofstream out(std::filesystem::path(output),std::ios::binary|std::ios::trunc);
-  if(!out||!(out<<json)||!(out.flush()))throw std::runtime_error("cannot write story");
-  std::cout<<"Story plan: "<<output<<'\n';return 0;
+  if(command=="resolve-story"){
+   std::string input,output;
+   for(int i=2;i<argc;i+=2){
+    if(i+1>=argc)throw std::invalid_argument("missing argument value");
+    std::string key=argv[i],value=argv[i+1];
+    if(key=="--input"){
+     if(!input.empty())throw std::invalid_argument("duplicate input");
+     input=value;
+    }else if(key=="--output"){
+     if(!output.empty())throw std::invalid_argument("duplicate output");
+     output=value;
+    }else throw std::invalid_argument("unknown option: "+key);
+   }
+   if(input.empty()||output.empty())throw std::invalid_argument("input and output required");
+   auto source=read_text_file(std::filesystem::path(input),16u*1024u*1024u,"cannot read story file");
+   auto resolved=cineforge::resolve_story_json(source);
+   write_text_file(std::filesystem::path(output),resolved);
+   std::cout<<"Resolved story: "<<output<<'\n';return 0;
+  }
+  throw std::invalid_argument("usage: cineforge plan --prompt TEXT | --prompt-file PATH [--duration SECONDS] --output PATH | cineforge resolve-story --input PATH --output PATH");
  }catch(const std::exception& e){std::cerr<<"CineForge: "<<e.what()<<'\n';return 1;}
 }

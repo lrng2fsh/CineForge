@@ -1,11 +1,12 @@
 #include "text_director.hpp"
+#include "story_document.hpp"
 #include <iostream>
 #include <stdexcept>
 
 using namespace cineforge;
 void check(bool good,const char* reason){if(!good)throw std::runtime_error(reason);}
 template<class F> void rejects(F f){try{f();}catch(const std::invalid_argument&){return;}throw std::runtime_error("invalid prompt accepted");}
-int main(){
+int main(){try{
  auto a=plan_text("A hero meets a zombie. The hero says \"Stay back!\". The zombie says \"Grrrr!\". Next scene. The hero waves.",12);
  check(a.scenes.size()==2,"scene count");
  check(a.appearances.at("zombie").skin.g>a.appearances.at("zombie").skin.r,"zombie color");
@@ -30,5 +31,30 @@ int main(){
  rejects([]{plan_text("Alex waves. Alex waits.",2);}); // two one-second beats plus boundary
  rejects([]{plan_text("Alex waves. Alex walks up.",10);});
  rejects([]{plan_text("Alex waves.",301);});
+ // Revisiting a named location restores its last actor position and facing.
+ auto revisit=plan_text("Scene in village named haven. Hero walks left. Scene in river. Hero walks right. Scene in village named haven. Hero waits.",12);
+ check(revisit.scenes.size()==3,"revisit scene count");
+ check(revisit.scenes[2].movie.actors[0].start.x==-1.5,"planner revisit position");
+ auto revisitFrames=compile_movie(revisit.scenes[2].movie);
+ check(revisitFrames.front().actors[0].yaw<-1.5,"planner revisit facing");
+ // Persistent object grammar: declaration, pickup, handoff, drop and revisit state.
+ auto objectStory=plan_text(R"(A hero named Ada. A villager named Ben. An object named box near Ada. Ada picks up box. Ada meets Ben. Ada gives box to Ben. Next scene. Ben drops box. Scene in river. Ada waves. Scene in forest. Ben waves.)",12);
+ check(objectStory.scenes.size()==4,"object scene count");
+ check(objectStory.scenes[0].objects.size()==1&&objectStory.scenes[0].object_events.size()==2,"object declaration and events");
+ check(objectStory.scenes[0].object_events[0].kind=="pickup"&&objectStory.scenes[0].object_events[1].kind=="exchange"&&objectStory.scenes[0].object_events[1].recipient=="ben","object event kinds");
+ check(objectStory.scenes[1].objects.size()==1&&objectStory.scenes[1].objects[0].owner=="ben"&&objectStory.scenes[1].object_events[0].kind=="drop","carried object drop");
+ check(objectStory.scenes[2].objects.empty(),"object left behind omitted at another location");
+ check(objectStory.scenes[2].movie.actors[0].start.x==-1.0&&objectStory.scenes[2].movie.actors[1].start.x==1.0,"new location resets positions");
+ check(objectStory.scenes[3].objects.size()==1&&objectStory.scenes[3].objects[0].position.x==1.0,"planner dropped object revisit");
+ check(std::abs(objectStory.scenes[3].movie.actors[0].start.x+0.2)<1e-9&&objectStory.scenes[3].movie.actors[1].start.x==1.0,"planner revisit cast positions");
+ auto objectJson=story_json(objectStory);
+ auto resolvedObject=parse_json(resolve_story_json(objectJson));
+ check(std::abs(json_number(resolvedObject.at("scenes").items[3].at("objects").items[0].at("position").items[0],"x")-1.0)<1e-6,"resolver agrees with planner object revisit");
+ check(std::abs(json_number(resolvedObject.at("scenes").items[3].at("actors").items[0].at("start").items[0],"x")+0.2)<1e-6,"resolver agrees with planner actor revisit");
+ rejects([]{plan_text("A hero named Ada. An object named box near Ada. An object named box near Ada. Ada waves.",8);});
+ rejects([]{plan_text("A hero named Ada. Ada waves. An object named box near Ada. Ada picks up box.",8);});
+ rejects([]{plan_text("A hero named Ada. An object named box near Ada. Ada waves. Scene in river. Ada drops box.",8);});
+ rejects([]{plan_text("A hero named Ada. An object named box near Ada. Ada picks up box. Ada gives box to Ada.",8);});
  std::cout<<"text director tests passed\n";
+ }catch(const std::exception& e){std::cerr<<"text director tests failed: "<<e.what()<<'\n';return 1;}
 }

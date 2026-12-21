@@ -28,12 +28,14 @@ if ($Director -eq "ChatCompletions") {
     $instructions = @'
 Translate the user's cinematic prompt into a constrained CineForge action script, not JSON or code.
 The engine supports voxel forest, village, mountain, river and interior stages, at most five actors, all present throughout.
-Use Scene in village named haven at dusk. (or forest, mountain, river, interior; name optional; day, dawn, dusk, night; optional with fog). A new location resets stage positions. Repeat the same name and biome to revisit its deterministic geometry. Next scene inherits the current location and lighting.
-Declare named actors first, e.g. A zombie named Zed. A villager named Ada.
+Use Scene in village named haven at dusk. (or forest, mountain, river, interior; name optional; day, dawn, dusk, night; optional with fog). A new location resets stage positions. Repeat the same name and biome to revisit its deterministic geometry and restore that location's previous actor positions, facing and dropped objects. Next scene inherits the current location and lighting.
+Declare named actors first, e.g. A zombie named Zed. A villager named Ada. Then declare at most one object per sentence before scene actions, e.g. An object named parcel near Ada. (near is optional).
 Use only these sentence forms (A/B are single-word actor names or roles):
 A meets B. A approaches B. A faces B. A walks left. A walks right. A runs left. A runs right.
 A jumps. A falls. A recovers. A waves. A waits. A says "dialogue". Next scene.
 A draws a sword. A strikes B. A blocks B. A dodges B.
+An object named X near A. A picks up X. A drops X. A gives X to B.
+Objects stay where they are dropped when the story changes location, are omitted from scenes at other locations, and are restored on revisit. Only pickup/drop/give move ownership; held objects travel with their owner.
 After A falls the actor stays non-graphically downed and cannot move, jump, gesture or fight until a later A recovers.
 For combat, first arrange A meets B so they are close. A blocks B or A dodges B means B attacks and A defends in the same beat.
 Actions run sequentially; movement is along a short horizontal stage; never cross another actor.
