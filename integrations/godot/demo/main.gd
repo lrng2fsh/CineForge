@@ -9,6 +9,9 @@ var frames: Array
 var index := 0
 var dialogue = preload("res://dialogue.gd").new()
 var visuals = preload("res://visual_style.gd").new()
+var weather_fx: Node3D = null
+var fade_layer: CanvasLayer
+var fade_rect: ColorRect
 func box(parent: Node3D, size: Vector3, center: Vector3, color: Color, surface: String = "solid", imported_texture: Texture2D = null) -> MeshInstance3D:
 	return visuals.box(parent, size, center, color, surface, imported_texture)
 func build_actor_visuals(actor: Node3D, blocks: Array, frames_list: Array, actor_index: int, imports: Dictionary = {}) -> Dictionary:
@@ -289,12 +292,24 @@ func _ready():
 	camera.look_at(Vector3(1.5,0.9,0))
 	camera.current = true
 	visuals.add_lighting(self, stage.time, stage.biome == "interior", stage.fog)
+	weather_fx = visuals.add_weather(self, str(stage.get("weather", "clear")), int(recipe_doc.get("seed", 42)))
+	fade_layer = CanvasLayer.new()
+	fade_layer.layer = 20
+	add_child(fade_layer)
+	fade_rect = ColorRect.new()
+	fade_rect.color = Color(0, 0, 0, 0)
+	fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade_layer.add_child(fade_rect)
+	fade_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 func _process(_delta):
 	if frames.is_empty():
 		return
 	var f: Dictionary = frames[index]
 	camera.position = f.camera
 	camera.look_at(f.target)
+	visuals.update_weather(weather_fx, index)
+	var fade_color: Color = f.get("fade_color", Color(0, 0, 0))
+	fade_rect.color = Color(fade_color.r, fade_color.g, fade_color.b, clampf(float(f.get("fade", 0.0)), 0.0, 1.0))
 	for j in actors.size():
 		var sample: Dictionary = f.actors[j]
 		combat_rig.apply(actors[j], rigs[j], swords[j], sample)

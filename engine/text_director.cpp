@@ -58,16 +58,24 @@ Parsed parse(std::string_view prompt){
    auto prior=p.scenes.back();prior.beats.clear();prior.objects.clear();p.scenes.push_back(std::move(prior));continue;
   }
   if(s.starts_with("scene in ")){
-   std::istringstream input(s.substr(9));std::string biome,id,term,time="day";
+   std::istringstream input(s.substr(9));std::string biome,id,term,time="day",weather="clear";
    if(!(input>>biome))throw std::invalid_argument("scene needs a biome");
    id=biome;bool fog=false;
    if(input>>term){
     if(term=="named"){if(!(input>>id))throw std::invalid_argument("location name required");id=actor_id(id);if(!(input>>term))term.clear();}
     if(term=="at"){if(!(input>>time))throw std::invalid_argument("time required");if(!(input>>term))term.clear();}
-    if(term=="with"){std::string word;if(!(input>>word)||word!="fog")throw std::invalid_argument("expected with fog");fog=true;if(!(input>>term))term.clear();}
+    if(term=="with"){
+     bool any=false;term.clear();
+     while(input>>term){
+      if(term=="fog"){fog=true;any=true;term.clear();}
+      else if(term=="rain"||term=="snow"){weather=term;any=true;term.clear();}
+      else break;
+     }
+     if(!any)throw std::invalid_argument("expected with fog, rain or snow");
+    }
     if(!term.empty())throw std::invalid_argument("unexpected scene option");
    }
-   WorldRecipe world{biome,location_seed(id),time,fog};validate_world(world);
+   WorldRecipe world{biome,location_seed(id),time,fog,weather};validate_world(world);
    auto [it,new_id]=locations.emplace(id,biome);
    if(!new_id&&it->second!=biome)throw std::invalid_argument("location biome cannot change: "+id);
    if(!p.scenes.back().beats.empty())p.scenes.emplace_back();
@@ -395,7 +403,9 @@ std::string story_json(const TextStory& story){
  o<<"\n  },\n  \"scenes\": [";
  for(size_t i=0;i<story.scenes.size();++i){
   auto& s=story.scenes[i];if(i)o<<',';
-  o<<"\n    {\"id\":\"scene-"<<i+1<<"\",\"location\":"<<quote(s.location)<<",\"world\":{\"biome\":"<<quote(s.world.biome)<<",\"seed\":"<<s.world.seed<<",\"time\":"<<quote(s.world.time)<<",\"fog\":"<<(s.world.fog?"true":"false")<<"},\"version\":1,\"fps\":30,\"ticks\":"<<s.movie.ticks<<",\"navigation\":true,\"dialogue_mode\":\"bubbles\",\"actors\":[";
+  o<<"\n    {\"id\":\"scene-"<<i+1<<"\",\"location\":"<<quote(s.location)<<",\"world\":{\"biome\":"<<quote(s.world.biome)<<",\"seed\":"<<s.world.seed<<",\"time\":"<<quote(s.world.time)<<",\"fog\":"<<(s.world.fog?"true":"false");
+  if(s.world.weather!="clear")o<<",\"weather\":"<<quote(s.world.weather);
+  o<<"},\"version\":1,\"fps\":30,\"ticks\":"<<s.movie.ticks<<",\"navigation\":true,\"dialogue_mode\":\"bubbles\",\"actors\":[";
   for(size_t j=0;j<s.movie.actors.size();++j){auto& a=s.movie.actors[j];if(j)o<<',';o<<"{\"id\":"<<quote(a.id)<<",\"start\":";vec(o,a.start);if(a.sword)o<<",\"sword\":true";if(a.zombie)o<<",\"zombie\":true";if(a.downed)o<<",\"downed\":true";o<<'}';}
   o<<"],\"actions\":[";
   for(size_t j=0;j<s.actions.size();++j){auto& a=s.actions[j];if(j)o<<',';o<<"{\"kind\":"<<quote(a.kind)<<",\"actor\":"<<quote(a.actor)<<",\"begin\":"<<a.begin<<",\"end\":"<<a.end<<",\"destination\":";vec(o,a.destination);if(!a.target.empty())o<<",\"target\":"<<quote(a.target);o<<'}';}

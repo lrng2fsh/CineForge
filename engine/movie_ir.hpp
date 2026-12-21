@@ -15,7 +15,8 @@ struct PoseIR { std::string actor,kind; unsigned begin,end; Vec3 value; std::str
 struct CombatIR { std::string kind,actor,target; unsigned begin,end; };
 struct AirIR { std::string actor,kind; unsigned begin,end; };
 struct PresenceIR { std::string actor,kind; unsigned begin,end; int side=1; };
-struct MovieIR { unsigned version=1,fps=30,ticks=120; std::vector<ActorIR> actors; std::vector<MoveIR> moves; std::vector<PoseIR> poses; std::vector<CombatIR> combat{}; std::vector<AirIR> air{}; std::vector<PresenceIR> presence{}; };
+struct FadeIR { unsigned begin,end; double from=1,to=0; Color color{0,0,0}; };
+struct MovieIR { unsigned version=1,fps=30,ticks=120; std::vector<ActorIR> actors; std::vector<MoveIR> moves; std::vector<PoseIR> poses; std::vector<CombatIR> combat{}; std::vector<AirIR> air{}; std::vector<PresenceIR> presence{}; std::vector<FadeIR> fades{}; };
 struct ActorSample {
  std::string id,role="hero"; Vec3 position; double gait; double yaw=0,wave=0; bool sword=false,zombie=false;
  double swing=0,guard=0,dodge=0,reaction=0,draw=0,advance=0;
@@ -24,7 +25,7 @@ struct ActorSample {
  bool visible=true; double presence_x=0;
  std::string attachment="none";
 };
-struct SceneSample { std::vector<ActorSample> actors; Vec3 camera,target; };
+struct SceneSample { std::vector<ActorSample> actors; Vec3 camera,target; double fade=0; Color fade_color{0,0,0}; };
 inline bool finite(Vec3 p){return std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z)&&std::abs(p.x)<=10000&&std::abs(p.y)<=10000&&std::abs(p.z)<=10000;}
 struct DownInterval { unsigned begin,end; };
 inline void validate(const MovieIR& m){
@@ -64,6 +65,13 @@ inline void validate(const MovieIR& m){
  for(size_t i=0;i<m.poses.size();++i)for(size_t j=0;j<i;++j){auto& a=m.poses[i];auto& b=m.poses[j];if(a.actor==b.actor&&a.kind==b.kind&&a.begin<b.end&&b.begin<a.end)throw std::invalid_argument("overlapping poses");}
  for(size_t i=0;i<m.moves.size();++i)for(size_t j=0;j<i;++j){auto& a=m.moves[i];auto& b=m.moves[j];if(a.actor==b.actor&&a.begin<b.end&&b.begin<a.end)throw std::invalid_argument("overlapping moves");}
  auto overlaps=[](unsigned a,unsigned b,unsigned c,unsigned d){return a<d&&c<b;};
+ if(m.fades.size()>64)throw std::invalid_argument("fade bounds");
+ for(size_t i=0;i<m.fades.size();++i){
+  auto& f=m.fades[i];
+  if(f.begin>=f.end||f.end>m.ticks+1||!std::isfinite(f.from)||!std::isfinite(f.to)||f.from<0||f.from>1||f.to<0||f.to>1||!valid_color(f.color))
+   throw std::invalid_argument("invalid fade");
+  for(size_t j=0;j<i;++j)if(overlaps(f.begin,f.end,m.fades[j].begin,m.fades[j].end))throw std::invalid_argument("overlapping fades");
+ }
  // Bounded ground speed per actor and ground-level actor overlap along the
  // piecewise-linear trajectory (including stationary actors and gaps).
  {
@@ -545,6 +553,16 @@ inline std::vector<SceneSample> compile_movie(const MovieIR& m){
     }
    }
    s.pose=apply_role_contract_pose(detail::compose_legacy_pose(s,hasAir?&airLayer:nullptr,hasDefeat?&defeatLayer:nullptr,&lookLayer,hasExpression?&expressionLayer:nullptr),s.role,st.downed);
+  }
+ }
+ for(unsigned t=0;t<=m.ticks;++t){
+  SceneSample& frame=out[t];
+  frame.fade=0;frame.fade_color={0,0,0};
+  for(auto& f:m.fades)if(t>=f.begin&&t<f.end){
+   double span=double(f.end-f.begin);
+   double u=span>1?double(t-f.begin)/(span-1.0):1.0;
+   u=std::clamp(u,0.0,1.0);u=u*u*(3.0-2.0*u);
+   frame.fade=f.from+(f.to-f.from)*u;frame.fade_color=f.color;
   }
  }
  return out;

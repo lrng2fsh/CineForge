@@ -183,6 +183,26 @@ func _run():
 	if not bridge.compile_scene(bad_shot).is_empty():
 		_fail(22, "Out-of-range shot framing was accepted")
 		return
+	var fade_scene := {
+		"version": 1, "fps": 30, "ticks": 20,
+		"actors": [{"id": "a", "start": [0, 0, 0]}], "actions": [],
+		"fades": [
+			{"begin": 0, "end": 5, "from": 1, "to": 0, "color": [0, 0, 0]},
+			{"begin": 15, "end": 21, "from": 0, "to": 1, "color": [0.2, 0.1, 0.0]}
+		]
+	}
+	var fade_frames: Array = bridge.compile_scene(fade_scene)
+	if fade_frames.size() != 21 or absf(float(fade_frames[0].get("fade", 0.0)) - 1.0) > 0.001 \
+		or float(fade_frames[4].get("fade", 1.0)) > 0.001 or float(fade_frames[5].get("fade", 1.0)) > 0.001 \
+		or absf(float(fade_frames[20].get("fade", 0.0)) - 1.0) > 0.001 \
+		or not (fade_frames[20].get("fade_color", Color(0, 0, 0)) as Color).is_equal_approx(Color(0.2, 0.1, 0.0)):
+		_fail(23, "Fade timeline metadata invalid")
+		return
+	var bad_fade: Dictionary = fade_scene.duplicate(true)
+	bad_fade["fades"][1]["begin"] = 4
+	if not bridge.compile_scene(bad_fade).is_empty():
+		_fail(24, "Overlapping fades were accepted")
+		return
 	# Actual actor construction attaches accessories to the head or torso root.
 	var builder = preload("res://main.gd").new()
 	var stage := Node3D.new()

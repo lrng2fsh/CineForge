@@ -144,6 +144,17 @@ int main(){
      "actions":[{"kind":"enter","actor":"hero","begin":0,"end":10,"destination":[0,0,0],"target":"right"}]}
   ]})");},"double enter while already present accepted");
 
+  // Weather and fades are validated and preserved through the resolver.
+  const char* weatherFadeSource=R"({"scenes":[
+    {"id":"w1","location":"rainwood","version":1,"fps":30,"ticks":20,"world":{"biome":"forest","seed":9,"time":"night","fog":false,"weather":"rain"},
+     "actors":[{"id":"hero","start":[0,0,0]}],"actions":[],
+     "fades":[{"begin":0,"end":5,"from":1,"to":0,"color":[0,0,0]},{"begin":15,"end":21,"from":0,"to":1}]}
+  ]})";
+  auto weatherFade=resolve_story_document(parse_json(weatherFadeSource));
+  check(weatherFade.at("scenes").items[0].at("world").at("weather").text=="rain"&&weatherFade.at("scenes").items[0].at("fades").items.size()==2,"resolver weather/fades");
+  rejects([&]{resolve_story_json(R"({"scenes":[{"id":"w","location":"rainwood","version":1,"fps":30,"ticks":20,"world":{"biome":"forest","weather":"hail"},"actors":[{"id":"hero","start":[0,0,0]}],"actions":[]}]})");},"unknown weather accepted");
+  rejects([&]{resolve_story_json(R"({"scenes":[{"id":"w","location":"rainwood","version":1,"fps":30,"ticks":20,"actors":[{"id":"hero","start":[0,0,0]}],"actions":[],"fades":[{"begin":0,"end":10,"from":1,"to":0},{"begin":5,"end":15,"from":0,"to":1}]}]})");},"overlapping fades accepted");
+
   // Navigation is validated through the same obstacle-aware route used by the renderer.
   const char* navSource=R"({
     "scenes":[

@@ -73,6 +73,53 @@ func box(parent: Node3D, size: Vector3, center: Vector3, color: Color, surface: 
 	instance.position = center
 	return instance
 
+func add_weather(parent: Node3D, weather: String, seed: int = 42) -> Node3D:
+	if weather == "clear":
+		return null
+	var root := Node3D.new()
+	root.name = "WeatherFX"
+	root.set_meta("weather", weather)
+	root.set_meta("weather_seed", seed)
+	parent.add_child(root)
+	var count := 48 if weather == "rain" else 36
+	var color := Color(0.62, 0.76, 0.95) if weather == "rain" else Color(0.94, 0.96, 1.0)
+	var box_size := Vector3(0.028, 0.55, 0.028) if weather == "rain" else Vector3(0.06, 0.06, 0.06)
+	var mat := material(color, "solid")
+	for i in count:
+		var mesh := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = box_size
+		mesh.mesh = box
+		mesh.material_override = mat
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if weather == "rain":
+			mesh.rotation_degrees = Vector3(0.0, 0.0, -12.0)
+		root.add_child(mesh)
+	update_weather(root, 0)
+	return root
+
+func update_weather(root: Node3D, tick: int) -> void:
+	if root == null:
+		return
+	var weather: String = str(root.get_meta("weather", "clear"))
+	if weather == "clear":
+		return
+	var seed_value: int = int(root.get_meta("weather_seed", 42))
+	var children: Array = root.get_children()
+	for i in children.size():
+		var node: Node3D = children[i]
+		var x: float = -9.0 + 18.0 * float((i * 37 + seed_value * 11) % 101) / 100.0
+		var z: float = -5.0 + 5.0 * float((i * 61 + seed_value * 3) % 97) / 96.0
+		if weather == "rain":
+			var rain_span: float = 7.8
+			var y: float = 0.2 + fposmod(rain_span - (float(tick) * 0.72 + float(i % 9) * 0.61), rain_span)
+			node.position = Vector3(x, y, z)
+		else:
+			var snow_span: float = 5.7
+			var sy: float = 0.3 + fposmod(snow_span - (float(tick) * 0.16 + float(i % 7) * 0.47), snow_span)
+			var sway: float = 0.22 * sin(float(tick) * 0.09 + float(i) * 0.7)
+			node.position = Vector3(x + sway, sy, z)
+
 func add_face(parent: Node3D, head: Dictionary) -> Node3D:
 	# The native timeline defines local +Z as the forward direction. `parent` is
 	# the head pivot so eyes, brows, mouth and hair stay anchored and rotate

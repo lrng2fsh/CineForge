@@ -47,11 +47,18 @@ int main(){
  check(b.movie.actors[0].start.x==-1.5&&c.movie.actors[0].start.x==0&&d.movie.actors[0].start.x==-1.5,"scene transition positions");
  check(equal(generate_stage(a.world),generate_stage(d.world)),"revisit geometry");
  check(story_json(story).find("\"biome\":\"river\"")!=std::string::npos,"world serialization");
+ // Weather is validated and serialized without changing geometry.
+ auto rain=plan_text("Scene in forest at night with rain. Hero waves.",5);
+ check(rain.scenes[0].world.weather=="rain"&&story_json(rain).find("\"weather\":\"rain\"")!=std::string::npos,"rain weather planning");
+ auto mixed=plan_text("Scene in river at dawn with fog snow. Hero waits.",5);
+ check(mixed.scenes[0].world.weather=="snow"&&mixed.scenes[0].world.fog,"combined fog/snow weather");
+ try{WorldRecipe bad{"forest",42,"day",false,"hail"};validate_world(bad);return 4;}catch(const std::invalid_argument&){}
+ check(equal(generate_stage({"forest",42,"day",false,"rain"}),generate_stage({"forest",42,"day",false,"clear"})),"weather must not alter geometry");
  unsigned frames=0;for(auto& scene:story.scenes)frames+=scene.movie.ticks+1;
  check(frames==360,"frame budget");
  rejects([]{plan_text("Scene in planet. Hero waves.",5);});
  rejects([]{plan_text("Scene in forest at midnight. Hero waves.",5);});
  rejects([]{plan_text("Scene in village named haven. Hero waits. Scene in river named haven. Hero waits.",5);});
- rejects([]{plan_text("Scene in river with snow. Hero waves.",5);});
+ rejects([]{plan_text("Scene in river with hail. Hero waves.",5);});
  std::cout<<"stage tests passed\n";
 }

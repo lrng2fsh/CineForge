@@ -208,5 +208,32 @@ func _run():
 		push_error("Torch presentation failed")
 		quit(12)
 		return
+	if style.add_weather(night_stage, "clear", 42) != null:
+		push_error("Clear weather created particles")
+		quit(27)
+		return
+	var rain_fx: Node3D = style.add_weather(night_stage, "rain", 42)
+	if rain_fx == null or rain_fx.get_child_count() != 48 \
+		or (rain_fx.get_child(0) as MeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+		push_error("Rain weather FX setup failed")
+		quit(27)
+		return
+	style.update_weather(rain_fx, 12)
+	var rain_first: Vector3 = (rain_fx.get_child(0) as Node3D).position
+	style.update_weather(rain_fx, 12)
+	if (rain_fx.get_child(0) as Node3D).position != rain_first:
+		push_error("Rain weather FX is not deterministic")
+		quit(28)
+		return
+	style.update_weather(rain_fx, 13)
+	if (rain_fx.get_child(0) as Node3D).position == rain_first:
+		push_error("Rain weather FX did not animate")
+		quit(28)
+		return
+	var snow_fx: Node3D = style.add_weather(night_stage, "snow", 42)
+	if snow_fx == null or snow_fx.get_child_count() != 36:
+		push_error("Snow weather FX setup failed")
+		quit(29)
+		return
 	print("CineForge visual smoke passed")
 	quit()

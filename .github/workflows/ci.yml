@@ -66,6 +66,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Story cinematics resolver failed" }
           $cinematics = Get-Content -Raw build\resolved-cinematics.json | ConvertFrom-Json
           if ($cinematics.scenes.Count -ne 2 -or $cinematics.scenes[1].shots.Count -ne 4) { throw "Expected editable cinematic shots" }
+          & .\build\Release\cineforge.exe resolve-story --input examples\weather-fades.json --output build\resolved-weather-fades.json
+          if ($LASTEXITCODE -ne 0) { throw "Story weather/fade resolver failed" }
+          $weather = Get-Content -Raw build\resolved-weather-fades.json | ConvertFrom-Json
+          if ($weather.scenes.Count -ne 2 -or $weather.scenes[0].world.weather -ne "rain" -or $weather.scenes[1].world.weather -ne "snow" -or $weather.scenes[0].fades.Count -ne 2) { throw "Expected weather/fade scene metadata" }
       - name: Windows character factory planner smoke
         if: runner.os == 'Windows'
         shell: powershell

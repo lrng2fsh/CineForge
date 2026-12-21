@@ -101,7 +101,7 @@ class CineForgeBridge : public RefCounted {
    if(recipe[key].get_type()!=Variant::STRING)throw std::invalid_argument("world string");
    String value=recipe[key];return std::string(value.utf8().get_data());
   };
-  r.biome=name("biome",r.biome);r.time=name("time",r.time);
+  r.biome=name("biome",r.biome);r.time=name("time",r.time);r.weather=name("weather",r.weather);
   if(recipe.has("seed")){
    Variant v=recipe["seed"];
    if(v.get_type()!=Variant::INT&&v.get_type()!=Variant::FLOAT)throw std::invalid_argument("world seed");
@@ -202,7 +202,7 @@ public:
    for(auto& p:stage.parts){Dictionary d;d["position"]=vec(p.geometry.center);d["size"]=vec(p.geometry.size);d["color"]=rgb(p.color);d["surface"]=String(p.surface.c_str());parts.append(d);}
    for(auto& p:stage.props){Dictionary d;d["kind"]=p.kind==cineforge::PropKind::tree?0:1;d["position"]=vec(p.position);d["scale"]=p.scale;props.append(d);}
    for(auto& l:stage.lights){Dictionary d;d["position"]=vec(l.position);d["color"]=rgb(l.color);d["energy"]=l.energy;d["range"]=l.range;lights.append(d);}
-   out["parts"]=parts;out["props"]=props;out["lights"]=lights;out["biome"]=String(r.biome.c_str());out["time"]=String(r.time.c_str());out["fog"]=r.fog;
+   out["parts"]=parts;out["props"]=props;out["lights"]=lights;out["biome"]=String(r.biome.c_str());out["time"]=String(r.time.c_str());out["fog"]=r.fog;out["weather"]=String(r.weather.c_str());
   }catch(const std::invalid_argument&){}
   return out;
  }
@@ -305,6 +305,22 @@ public:
  std::vector<cineforge::ObjectEvent> events;
  if(doc.has("objects")){if(doc["objects"].get_type()!=Variant::ARRAY)return out;Array list=doc["objects"];if(list.size()>128)return out;for(int i=0;i<list.size();++i){if(list[i].get_type()!=Variant::DICTIONARY)return out;Dictionary o=list[i];std::string owner=o.has("owner")?str(o["owner"]):std::string{};objects.push_back({str(o["id"]),vec(o["position"]),owner});}}
  if(doc.has("object_events")){if(doc["object_events"].get_type()!=Variant::ARRAY)return out;Array list=doc["object_events"];if(list.size()>10000)return out;for(int i=0;i<list.size();++i){if(list[i].get_type()!=Variant::DICTIONARY)return out;Dictionary e=list[i];events.push_back({number(e["tick"]),str(e["kind"]),str(e["object"]),str(e["actor"]),e.has("recipient")?str(e["recipient"]):std::string{}});}}
+ if(doc.has("fades")){
+  if(doc["fades"].get_type()!=Variant::ARRAY)return out;
+  Array list=doc["fades"];if(list.size()>64)return out;
+  for(int i=0;i<list.size();++i){
+   if(list[i].get_type()!=Variant::DICTIONARY)return out;
+   Dictionary q=list[i];check_keys(q,{"begin","end","from","to","color"},"fade");
+   auto ratio=[&](const char* key){if(!q.has(key))throw std::invalid_argument("missing fade number");Variant v=q[key];if(v.get_type()!=Variant::INT&&v.get_type()!=Variant::FLOAT)throw std::invalid_argument("fade number");double d=double(v);if(!std::isfinite(d)||d<0||d>1)throw std::invalid_argument("fade ratio");return d;};
+   if(!q.has("begin")||!q.has("end"))throw std::invalid_argument("fade bounds required");
+   cineforge::FadeIR fade;fade.begin=number(q["begin"]);fade.end=number(q["end"]);fade.from=ratio("from");fade.to=ratio("to");
+   if(q.has("color")){
+    auto rgb=vec(q["color"]);if(!std::isfinite(rgb.x)||!std::isfinite(rgb.y)||!std::isfinite(rgb.z)||rgb.x<0||rgb.x>1||rgb.y<0||rgb.y>1||rgb.z<0||rgb.z>1)throw std::invalid_argument("fade color");
+    fade.color={rgb.x,rgb.y,rgb.z};
+   }
+   m.fades.push_back(fade);
+  }
+ }
  if(doc.has("navigation")){
   Variant enabled=doc["navigation"];
   if(enabled.get_type()!=Variant::BOOL)throw std::invalid_argument("navigation flag");
@@ -346,7 +362,7 @@ public:
  }
  auto object_frames=cineforge::compile_objects(timeline,objects,events);
  size_t tick=0;
- for(auto& f:timeline){Dictionary d;Array samples;for(auto& a:f.actors){Dictionary x;x["id"]=String(a.id.c_str());x["role"]=String(a.role.c_str());x["position"]=Vector3(a.position.x,a.position.y,a.position.z);x["gait"]=a.gait;x["yaw"]=a.yaw;x["wave"]=a.wave;x["sword"]=a.sword;x["zombie"]=a.zombie;x["swing"]=a.swing;x["guard"]=a.guard;x["dodge"]=a.dodge;x["reaction"]=a.reaction;x["draw"]=a.draw;Dictionary pose;for(unsigned c=0;c<cineforge::kPoseChannelCount;++c){auto channel=static_cast<cineforge::PoseChannel>(c);pose[String(cineforge::channel_info(channel).name)]=a.pose.values[c];}x["pose"]=pose;x["attachment"]=String(a.attachment.c_str());x["running"]=a.running;x["jumping"]=a.jumping;x["downed"]=a.downed;x["visible"]=a.visible;x["presence_x"]=a.presence_x;samples.append(x);}d["actors"]=samples;Array props;for(auto& o:object_frames[tick++]){Dictionary p;p["id"]=String(o.id.c_str());p["owner"]=String(o.owner.c_str());p["position"]=Vector3(o.position.x,o.position.y,o.position.z);props.append(p);}d["objects"]=props;d["camera"]=Vector3(f.camera.x,f.camera.y,f.camera.z);d["target"]=Vector3(f.target.x,f.target.y,f.target.z);out.append(d);}
+ for(auto& f:timeline){Dictionary d;Array samples;for(auto& a:f.actors){Dictionary x;x["id"]=String(a.id.c_str());x["role"]=String(a.role.c_str());x["position"]=Vector3(a.position.x,a.position.y,a.position.z);x["gait"]=a.gait;x["yaw"]=a.yaw;x["wave"]=a.wave;x["sword"]=a.sword;x["zombie"]=a.zombie;x["swing"]=a.swing;x["guard"]=a.guard;x["dodge"]=a.dodge;x["reaction"]=a.reaction;x["draw"]=a.draw;Dictionary pose;for(unsigned c=0;c<cineforge::kPoseChannelCount;++c){auto channel=static_cast<cineforge::PoseChannel>(c);pose[String(cineforge::channel_info(channel).name)]=a.pose.values[c];}x["pose"]=pose;x["attachment"]=String(a.attachment.c_str());x["running"]=a.running;x["jumping"]=a.jumping;x["downed"]=a.downed;x["visible"]=a.visible;x["presence_x"]=a.presence_x;samples.append(x);}d["actors"]=samples;Array props;for(auto& o:object_frames[tick++]){Dictionary p;p["id"]=String(o.id.c_str());p["owner"]=String(o.owner.c_str());p["position"]=Vector3(o.position.x,o.position.y,o.position.z);props.append(p);}d["objects"]=props;d["camera"]=Vector3(f.camera.x,f.camera.y,f.camera.z);d["target"]=Vector3(f.target.x,f.target.y,f.target.z);d["fade"]=f.fade;d["fade_color"]=Color(f.fade_color.r,f.fade_color.g,f.fade_color.b);out.append(d);}
  }catch(const std::invalid_argument&){}return out;
  }
  Array encounter(double separation,double gap,double seconds,int fps){

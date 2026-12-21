@@ -36,11 +36,12 @@ inline WorldRecipe read_world(const Json& scene){
  WorldRecipe world;
  if(scene.has("world")){
   const Json& recipe=scene.at("world");
-  json_check_keys(recipe,{"biome","seed","time","fog"},"world");
+  json_check_keys(recipe,{"biome","seed","time","fog","weather"},"world");
   if(recipe.has("biome"))world.biome=json_string(recipe.at("biome"),"world biome");
   if(recipe.has("time"))world.time=json_string(recipe.at("time"),"world time");
   if(recipe.has("seed"))world.seed=static_cast<std::uint32_t>(json_integer(recipe.at("seed"),"world seed",0,4294967295LL));
   if(recipe.has("fog"))world.fog=json_bool(recipe.at("fog"),"world fog");
+  if(recipe.has("weather"))world.weather=json_string(recipe.at("weather"),"world weather");
   validate_world(world);
  }
  return world;
@@ -146,6 +147,24 @@ inline void read_object_events(const Json& scene,std::vector<ObjectEvent>& event
   events.push_back(std::move(event));
  }
 }
+inline void read_fades(const Json& scene,MovieIR& movie){
+ if(!scene.has("fades"))return;
+ const Json& list=scene.at("fades");
+ if(list.kind!=Json::Kind::Array||list.items.size()>64)throw std::invalid_argument("fades must be an array of at most 64 entries");
+ for(const Json& entry:list.items){
+  json_check_keys(entry,{"begin","end","from","to","color"},"fade");
+  FadeIR fade;
+  fade.begin=static_cast<unsigned>(json_integer(entry.at("begin"),"fade begin",0,100000));
+  fade.end=static_cast<unsigned>(json_integer(entry.at("end"),"fade end",0,100000));
+  fade.from=json_number(entry.at("from"),"fade from");
+  fade.to=json_number(entry.at("to"),"fade to");
+  if(entry.has("color")){
+   Vec3 color=read_vec3(entry.at("color"),"fade color");
+   fade.color={color.x,color.y,color.z};
+  }
+  movie.fades.push_back(fade);
+ }
+}
 inline void append_obstacles(const Json& scene,std::vector<NavObstacle>& obstacles){
  if(scene.has("set_assets")){
   const Json& list=scene.at("set_assets");
@@ -220,7 +239,7 @@ inline Json resolve_story_document(const Json& input){
   try{
    Json scene=sceneList.items[index];
    json_check_keys(scene,{"id","location","world","version","fps","ticks","navigation","dialogue_mode","actors","actions",
-    "objects","object_events","shots","dialogue","appearances","set_assets","layout"},"scene");
+    "objects","object_events","shots","fades","dialogue","appearances","set_assets","layout"},"scene");
    if(scene.at("id").kind!=Json::Kind::String||scene.at("location").kind!=Json::Kind::String)throw std::invalid_argument("id and location must be strings");
    std::string id=scene.at("id").text,location=scene.at("location").text;
    if(!valid_story_name(id))throw std::invalid_argument("invalid scene id");
@@ -255,6 +274,7 @@ inline Json resolve_story_document(const Json& input){
    }
    const auto registry=default_capabilities();
    read_actions(scene,registry,movie);
+   read_fades(scene,movie);
    std::size_t posesBefore=movie.poses.size();
    apply_story_actor_state(continuity,location,movie);
    for(std::size_t p=posesBefore;p<movie.poses.size();++p){

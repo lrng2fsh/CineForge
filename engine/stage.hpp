@@ -9,6 +9,7 @@ struct WorldRecipe {
  std::uint32_t seed=42;
  std::string time="day";
  bool fog=false;
+ std::string weather="clear";
 };
 struct StagePart { Block geometry; Color color; std::string surface; };
 struct StageLight { Vec3 position; Color color; double energy,range; };
@@ -21,6 +22,7 @@ struct Stage {
 inline void validate_world(const WorldRecipe& r){
  if(r.biome!="forest"&&r.biome!="village"&&r.biome!="mountain"&&r.biome!="river"&&r.biome!="interior"&&r.biome!="desert")throw std::invalid_argument("unknown world biome");
  if(r.time!="day"&&r.time!="dawn"&&r.time!="dusk"&&r.time!="night")throw std::invalid_argument("unknown time of day");
+ if(r.weather!="clear"&&r.weather!="rain"&&r.weather!="snow")throw std::invalid_argument("unknown weather");
 }
 inline std::uint32_t location_seed(std::string_view id){
  if(id=="forest")return 42;
