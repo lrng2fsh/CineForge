@@ -51,43 +51,14 @@ protected:
  ClassDB::bind_method(D_METHOD("layout_set","requests","seed","extent"), &CineForgeBridge::layout_set);
  ClassDB::bind_method(D_METHOD("prop_asset","kind","scale","color"), &CineForgeBridge::prop_asset);
  ClassDB::bind_method(D_METHOD("character_asset","recipe"), &CineForgeBridge::character_asset);
+ ClassDB::bind_method(D_METHOD("role_contract","role"), &CineForgeBridge::role_contract);
  ClassDB::bind_method(D_METHOD("compile_scene","document"), &CineForgeBridge::compile_scene);
  ClassDB::bind_method(D_METHOD("encounter","separation","gap","seconds","fps"), &CineForgeBridge::encounter);
  ClassDB::bind_method(D_METHOD("generate_world","seed","count","extent"), &CineForgeBridge::generate_world);
  ClassDB::bind_method(D_METHOD("humanoid","height"), &CineForgeBridge::humanoid);
  ClassDB::bind_method(D_METHOD("walk","start","end","seconds","fps"), &CineForgeBridge::walk);
  }
-public:
- Dictionary stage_geometry(Dictionary recipe){
-  Dictionary out;
-  try{
-   auto r=read_world(recipe);auto stage=cineforge::generate_stage(r);
-   auto vec=[](cineforge::Vec3 p){return Vector3(p.x,p.y,p.z);};
-   auto rgb=[](cineforge::Color c){return Color(c.r,c.g,c.b);};
-   Array parts,props,lights;
-   for(auto& p:stage.parts){Dictionary d;d["position"]=vec(p.geometry.center);d["size"]=vec(p.geometry.size);d["color"]=rgb(p.color);d["surface"]=String(p.surface.c_str());parts.append(d);}
-   for(auto& p:stage.props){Dictionary d;d["kind"]=p.kind==cineforge::PropKind::tree?0:1;d["position"]=vec(p.position);d["scale"]=p.scale;props.append(d);}
-   for(auto& l:stage.lights){Dictionary d;d["position"]=vec(l.position);d["color"]=rgb(l.color);d["energy"]=l.energy;d["range"]=l.range;lights.append(d);}
-   out["parts"]=parts;out["props"]=props;out["lights"]=lights;out["biome"]=String(r.biome.c_str());out["time"]=String(r.time.c_str());out["fog"]=r.fog;
-  }catch(const std::invalid_argument&){}
-  return out;
- }
- Array layout_set(Array requests,int64_t seed,double extent){
- Array out;
- if(requests.size()>128||seed<0||seed>4294967295LL)return out;
- try{
- std::vector<cineforge::LayoutRequest> items;
- for(int i=0;i<requests.size();++i){if(requests[i].get_type()!=Variant::DICTIONARY)return out;Dictionary q=requests[i];String kind=q["kind"];Array rgb=q["color"];if(rgb.size()!=3)return out;items.push_back({kind.utf8().get_data(),double(q["scale"]),{double(rgb[0]),double(rgb[1]),double(rgb[2])}});}
- for(auto& item:cineforge::layout_set(items,static_cast<unsigned>(seed),extent)){Dictionary d;d["kind"]=String(item.asset.kind.c_str());d["scale"]=item.asset.scale;Array rgb;rgb.append(item.asset.color.r);rgb.append(item.asset.color.g);rgb.append(item.asset.color.b);d["color"]=rgb;Array pos;pos.append(item.position.x);pos.append(item.position.y);pos.append(item.position.z);d["position"]=pos;out.append(d);}
- }catch(const std::invalid_argument&){}return out;
- }
- Array prop_asset(String kind,double scale,Color color){
- Array out;
- try{for(auto& p:cineforge::prop_asset(kind.utf8().get_data(),scale,{color.r,color.g,color.b})){Dictionary d;d["role"]=String(p.role.c_str());d["center"]=Vector3(p.geometry.center.x,p.geometry.center.y,p.geometry.center.z);d["size"]=Vector3(p.geometry.size.x,p.geometry.size.y,p.geometry.size.z);d["color"]=Color(p.color.r,p.color.g,p.color.b);out.append(d);}}catch(const std::invalid_argument&){}return out;
- }
- Array character_asset(Dictionary recipe){
- Array out;
- try{
+ static cineforge::CharacterRecipe read_character_recipe(Dictionary recipe){
   static const char* allowed[]={"skin","shirt","pants","hair","build","height","role","voice","accessories","asset_ref","asset_sha256"};
   Array keys=recipe.keys();
   for(int i=0;i<keys.size();++i){
@@ -137,7 +108,56 @@ public:
    }
   }
   r.asset_ref=text("asset_ref","");r.asset_sha256=text("asset_sha256","");
-  for(auto& p:cineforge::character_asset(r)){
+  return cineforge::normalize_character_recipe(std::move(r));
+ }
+public:
+ Dictionary role_contract(String role){
+  Dictionary out;
+  try{
+   std::string name(role.utf8().get_data());
+   if(!cineforge::valid_identifier(name))return out;
+   auto c=cineforge::role_contract(name);
+   out["role"]=String(c.role.c_str());
+   out["torso_pitch_limit"]=c.torso_pitch_limit;
+   out["head_yaw_limit"]=c.head_yaw_limit;
+   out["head_pitch_limit"]=c.head_pitch_limit;
+   out["head_roll_limit"]=c.head_roll_limit;
+   out["primary_hand"]=String(c.primary_hand.c_str());
+   out["expressions"]=c.expressions;
+  }catch(const std::invalid_argument&){out.clear();}
+  return out;
+ }
+ Dictionary stage_geometry(Dictionary recipe){
+  Dictionary out;
+  try{
+   auto r=read_world(recipe);auto stage=cineforge::generate_stage(r);
+   auto vec=[](cineforge::Vec3 p){return Vector3(p.x,p.y,p.z);};
+   auto rgb=[](cineforge::Color c){return Color(c.r,c.g,c.b);};
+   Array parts,props,lights;
+   for(auto& p:stage.parts){Dictionary d;d["position"]=vec(p.geometry.center);d["size"]=vec(p.geometry.size);d["color"]=rgb(p.color);d["surface"]=String(p.surface.c_str());parts.append(d);}
+   for(auto& p:stage.props){Dictionary d;d["kind"]=p.kind==cineforge::PropKind::tree?0:1;d["position"]=vec(p.position);d["scale"]=p.scale;props.append(d);}
+   for(auto& l:stage.lights){Dictionary d;d["position"]=vec(l.position);d["color"]=rgb(l.color);d["energy"]=l.energy;d["range"]=l.range;lights.append(d);}
+   out["parts"]=parts;out["props"]=props;out["lights"]=lights;out["biome"]=String(r.biome.c_str());out["time"]=String(r.time.c_str());out["fog"]=r.fog;
+  }catch(const std::invalid_argument&){}
+  return out;
+ }
+ Array layout_set(Array requests,int64_t seed,double extent){
+ Array out;
+ if(requests.size()>128||seed<0||seed>4294967295LL)return out;
+ try{
+ std::vector<cineforge::LayoutRequest> items;
+ for(int i=0;i<requests.size();++i){if(requests[i].get_type()!=Variant::DICTIONARY)return out;Dictionary q=requests[i];String kind=q["kind"];Array rgb=q["color"];if(rgb.size()!=3)return out;items.push_back({kind.utf8().get_data(),double(q["scale"]),{double(rgb[0]),double(rgb[1]),double(rgb[2])}});}
+ for(auto& item:cineforge::layout_set(items,static_cast<unsigned>(seed),extent)){Dictionary d;d["kind"]=String(item.asset.kind.c_str());d["scale"]=item.asset.scale;Array rgb;rgb.append(item.asset.color.r);rgb.append(item.asset.color.g);rgb.append(item.asset.color.b);d["color"]=rgb;Array pos;pos.append(item.position.x);pos.append(item.position.y);pos.append(item.position.z);d["position"]=pos;out.append(d);}
+ }catch(const std::invalid_argument&){}return out;
+ }
+ Array prop_asset(String kind,double scale,Color color){
+ Array out;
+ try{for(auto& p:cineforge::prop_asset(kind.utf8().get_data(),scale,{color.r,color.g,color.b})){Dictionary d;d["role"]=String(p.role.c_str());d["center"]=Vector3(p.geometry.center.x,p.geometry.center.y,p.geometry.center.z);d["size"]=Vector3(p.geometry.size.x,p.geometry.size.y,p.geometry.size.z);d["color"]=Color(p.color.r,p.color.g,p.color.b);out.append(d);}}catch(const std::invalid_argument&){}return out;
+ }
+ Array character_asset(Dictionary recipe){
+ Array out;
+ try{
+  for(auto& p:cineforge::character_asset(read_character_recipe(recipe))){
    Dictionary d;
    d["role"]=String(p.role.c_str());
    d["attach"]=String(p.attach.c_str());
@@ -160,7 +180,28 @@ public:
  cineforge::MovieIR m; m.version=number(doc["version"]);m.fps=number(doc["fps"]);m.ticks=number(doc["ticks"]);
  if(doc["actors"].get_type()!=Variant::ARRAY||doc["actions"].get_type()!=Variant::ARRAY)return out;
  Array actors=doc["actors"],actions=doc["actions"];if(actors.size()>64||actions.size()>10000||m.ticks>18000)return out;
- for(int i=0;i<actors.size();++i){if(actors[i].get_type()!=Variant::DICTIONARY)return out;Dictionary a=actors[i];auto flag=[&](const char* key){if(!a.has(key))return false;if(a[key].get_type()!=Variant::BOOL)throw std::invalid_argument("actor flag");return bool(a[key]);};m.actors.push_back({str(a["id"]),vec(a["start"]),flag("sword"),flag("zombie"),flag("downed")});}
+ std::map<std::string,std::string> appearance_roles;
+ if(doc.has("appearances")){
+  if(doc["appearances"].get_type()!=Variant::DICTIONARY)return out;
+  Dictionary recipes=doc["appearances"];
+  Array recipe_ids=recipes.keys();
+  for(int i=0;i<recipe_ids.size();++i){
+   if(recipe_ids[i].get_type()!=Variant::STRING)return out;
+   Variant entry=recipes[recipe_ids[i]];
+   if(entry.get_type()!=Variant::DICTIONARY)return out;
+   auto recipe=read_character_recipe(entry);
+   String id=recipe_ids[i];
+   appearance_roles[std::string(id.utf8().get_data())]=recipe.role;
+  }
+ }
+ for(int i=0;i<actors.size();++i){
+  if(actors[i].get_type()!=Variant::DICTIONARY)return out;
+  Dictionary a=actors[i];
+  auto flag=[&](const char* key){if(!a.has(key))return false;if(a[key].get_type()!=Variant::BOOL)throw std::invalid_argument("actor flag");return bool(a[key]);};
+  std::string id=str(a["id"]);
+  auto role_it=appearance_roles.find(id);
+  m.actors.push_back({id,vec(a["start"]),flag("sword"),flag("zombie"),flag("downed"),role_it!=appearance_roles.end()?role_it->second:std::string("hero")});
+ }
  auto registry=cineforge::default_capabilities();
  for(int i=0;i<actions.size();++i){if(actions[i].get_type()!=Variant::DICTIONARY)return out;Dictionary a=actions[i];registry.expand({str(a["kind"]),str(a["actor"]),number(a["begin"]),number(a["end"]),vec(a["destination"]),a.has("target")?str(a["target"]):std::string{}},m);}
  std::vector<cineforge::ObjectIR> objects;
@@ -204,7 +245,7 @@ public:
  }
  auto object_frames=cineforge::compile_objects(timeline,objects,events);
  size_t tick=0;
- for(auto& f:timeline){Dictionary d;Array samples;for(auto& a:f.actors){Dictionary x;x["id"]=String(a.id.c_str());x["position"]=Vector3(a.position.x,a.position.y,a.position.z);x["gait"]=a.gait;x["yaw"]=a.yaw;x["wave"]=a.wave;x["sword"]=a.sword;x["zombie"]=a.zombie;x["swing"]=a.swing;x["guard"]=a.guard;x["dodge"]=a.dodge;x["reaction"]=a.reaction;x["draw"]=a.draw;Dictionary pose;for(unsigned c=0;c<cineforge::kPoseChannelCount;++c){auto channel=static_cast<cineforge::PoseChannel>(c);pose[String(cineforge::channel_info(channel).name)]=a.pose.values[c];}x["pose"]=pose;x["attachment"]=String(a.attachment.c_str());x["running"]=a.running;x["jumping"]=a.jumping;x["downed"]=a.downed;samples.append(x);}d["actors"]=samples;Array props;for(auto& o:object_frames[tick++]){Dictionary p;p["id"]=String(o.id.c_str());p["owner"]=String(o.owner.c_str());p["position"]=Vector3(o.position.x,o.position.y,o.position.z);props.append(p);}d["objects"]=props;d["camera"]=Vector3(f.camera.x,f.camera.y,f.camera.z);d["target"]=Vector3(f.target.x,f.target.y,f.target.z);out.append(d);}
+ for(auto& f:timeline){Dictionary d;Array samples;for(auto& a:f.actors){Dictionary x;x["id"]=String(a.id.c_str());x["role"]=String(a.role.c_str());x["position"]=Vector3(a.position.x,a.position.y,a.position.z);x["gait"]=a.gait;x["yaw"]=a.yaw;x["wave"]=a.wave;x["sword"]=a.sword;x["zombie"]=a.zombie;x["swing"]=a.swing;x["guard"]=a.guard;x["dodge"]=a.dodge;x["reaction"]=a.reaction;x["draw"]=a.draw;Dictionary pose;for(unsigned c=0;c<cineforge::kPoseChannelCount;++c){auto channel=static_cast<cineforge::PoseChannel>(c);pose[String(cineforge::channel_info(channel).name)]=a.pose.values[c];}x["pose"]=pose;x["attachment"]=String(a.attachment.c_str());x["running"]=a.running;x["jumping"]=a.jumping;x["downed"]=a.downed;samples.append(x);}d["actors"]=samples;Array props;for(auto& o:object_frames[tick++]){Dictionary p;p["id"]=String(o.id.c_str());p["owner"]=String(o.owner.c_str());p["position"]=Vector3(o.position.x,o.position.y,o.position.z);props.append(p);}d["objects"]=props;d["camera"]=Vector3(f.camera.x,f.camera.y,f.camera.z);d["target"]=Vector3(f.target.x,f.target.y,f.target.z);out.append(d);}
  }catch(const std::invalid_argument&){}return out;
  }
  Array encounter(double separation,double gap,double seconds,int fps){

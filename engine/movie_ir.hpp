@@ -1,6 +1,7 @@
 #pragma once
 #include "core.hpp"
 #include "animation.hpp"
+#include "assets.hpp"
 #include <string>
 #include <map>
 #include <set>
@@ -8,14 +9,14 @@
 #include <stdexcept>
 #include <algorithm>
 namespace cineforge {
-struct ActorIR { std::string id; Vec3 start; bool sword=false,zombie=false,downed=false; };
+struct ActorIR { std::string id; Vec3 start; bool sword=false,zombie=false,downed=false; std::string role="hero"; };
 struct MoveIR { std::string actor; unsigned begin,end; Vec3 destination; std::string style="walk"; };
 struct PoseIR { std::string actor,kind; unsigned begin,end; Vec3 value; std::string target=""; std::string expression="neutral"; };
 struct CombatIR { std::string kind,actor,target; unsigned begin,end; };
 struct AirIR { std::string actor,kind; unsigned begin,end; };
 struct MovieIR { unsigned version=1,fps=30,ticks=120; std::vector<ActorIR> actors; std::vector<MoveIR> moves; std::vector<PoseIR> poses; std::vector<CombatIR> combat{}; std::vector<AirIR> air{}; };
 struct ActorSample {
- std::string id; Vec3 position; double gait; double yaw=0,wave=0; bool sword=false,zombie=false;
+ std::string id,role="hero"; Vec3 position; double gait; double yaw=0,wave=0; bool sword=false,zombie=false;
  double swing=0,guard=0,dodge=0,reaction=0,draw=0,advance=0;
  PoseChannels pose{};
  bool running=false,jumping=false,downed=false;
@@ -27,7 +28,7 @@ struct DownInterval { unsigned begin,end; };
 inline void validate(const MovieIR& m){
  if(m.version!=1||m.fps<1||m.fps>120||m.ticks<1||m.ticks>100000||m.actors.empty()||m.actors.size()>64||m.moves.size()>10000||m.poses.size()>10000||m.air.size()>256)throw std::invalid_argument("movie bounds");
  std::set<std::string> ids;
- for(auto& a:m.actors)if(a.id.empty()||!ids.insert(a.id).second||!finite(a.start)||std::abs(a.start.y)>1e-9)throw std::invalid_argument("actor");
+ for(auto& a:m.actors)if(a.id.empty()||!ids.insert(a.id).second||!finite(a.start)||std::abs(a.start.y)>1e-9||!valid_identifier(a.role))throw std::invalid_argument("actor");
  for(auto& x:m.moves)if(!ids.count(x.actor)||x.begin>=x.end||x.end>m.ticks||!finite(x.destination)||std::abs(x.destination.y)>1e-9||(x.style!="walk"&&x.style!="run"))throw std::invalid_argument("move");
  for(auto& p:m.poses){
   if(!ids.count(p.actor)||p.begin>=p.end||p.end>m.ticks||!finite(p.value)||
@@ -301,7 +302,7 @@ inline std::vector<SceneSample> compile_movie(const MovieIR& m){
  if(q.kind=="face"&&(!facing||q.begin>=latest)){yaw=q.value.x;latest=q.begin;facing=true;}
  if(q.kind=="wave"&&t<q.end)wave=std::sin(3.141592653589793*double(t-q.begin)/(q.end-q.begin))*(1.2+0.3*std::sin(double(t-q.begin)/m.fps*16));
  }
- ActorSample sample;sample.id=a.id;sample.position=p;sample.gait=gait;sample.yaw=yaw;sample.wave=wave;
+ ActorSample sample;sample.id=a.id;sample.role=a.role;sample.position=p;sample.gait=gait;sample.yaw=yaw;sample.wave=wave;
  sample.sword=a.sword;sample.zombie=a.zombie;sample.running=running;
  f.actors.push_back(sample);
  lo={std::min(lo.x,p.x),std::min(lo.y,p.y),std::min(lo.z,p.z)};hi={std::max(hi.x,p.x),std::max(hi.y,p.y),std::max(hi.z,p.z)};
@@ -433,12 +434,15 @@ inline std::vector<SceneSample> compile_movie(const MovieIR& m){
     if(dist<0.05)throw std::invalid_argument("gaze target too close");
     double delta=std::remainder(std::atan2(dx,dz)-s.yaw,2*pi);
     if(std::abs(delta)>2.4)throw std::invalid_argument("gaze target out of range");
-    head_yaw=std::clamp(delta,-1.1,1.1);
-    gaze_x=std::clamp(delta/1.1,-1.0,1.0);
+    auto contract=role_contract(s.role);
+    double yaw_limit=std::clamp(contract.head_yaw_limit,1e-6,channel_info(PoseChannel::HeadYaw).maximum);
+    double pitch_limit=std::clamp(contract.head_pitch_limit,1e-6,channel_info(PoseChannel::HeadPitch).maximum);
+    head_yaw=std::clamp(delta,-yaw_limit,yaw_limit);
+    gaze_x=std::clamp(delta/yaw_limit,-1.0,1.0);
     double observer_y=st.downed?0.6:1.5,target_y=tst.downed?0.6:1.5;
     double pitch=std::atan2(observer_y-target_y,dist);
-    head_pitch=std::clamp(pitch,-0.6,0.6);
-    gaze_y=std::clamp(pitch/0.6,-1.0,1.0);
+    head_pitch=std::clamp(pitch,-pitch_limit,pitch_limit);
+    gaze_y=std::clamp(pitch/pitch_limit,-1.0,1.0);
    }
    lookLayer.kind=PoseLayerKind::Look;lookLayer.source="look_and_blink";
    lookLayer.mask=pose_mask({PoseChannel::HeadYaw,PoseChannel::HeadPitch,PoseChannel::HeadRoll,PoseChannel::GazeX,PoseChannel::GazeY,PoseChannel::Blink});
@@ -467,7 +471,7 @@ inline std::vector<SceneSample> compile_movie(const MovieIR& m){
      hasExpression=true;
     }
    }
-   s.pose=detail::compose_legacy_pose(s,hasAir?&airLayer:nullptr,hasDefeat?&defeatLayer:nullptr,&lookLayer,hasExpression?&expressionLayer:nullptr);
+   s.pose=apply_role_contract_pose(detail::compose_legacy_pose(s,hasAir?&airLayer:nullptr,hasDefeat?&defeatLayer:nullptr,&lookLayer,hasExpression?&expressionLayer:nullptr),s.role,st.downed);
   }
  }
  return out;

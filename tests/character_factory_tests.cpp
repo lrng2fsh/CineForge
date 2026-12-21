@@ -106,6 +106,75 @@ int main(){try{
  rejects([&]{validate_joint_request("Hero",hero);});
  check(supported_rig_socket("right_hand")&&supported_rig_socket("left_hand")&&!supported_rig_socket("both_hands"),"rig sockets");
 
+ // Role contracts are enforced dynamically on compiled poses. Head channels
+ // follow the role bound while gaze offsets still reach their target; upright
+ // torso pitch is capped; downed defeat poses remain exempt.
+ {
+  MovieIR m;m.actors={{"g",{0,0,0},false,false,false,"guardian"},{"t",{1.0,0,0}}};m.ticks=30;
+  m.poses={{"g","gaze",0,30,{0,0,0},"t"}};
+  auto guardian_frames=compile_movie(m);
+  check(guardian_frames[10].actors[0].role=="guardian","sample carries role");
+  check(near(guardian_frames[10].actors[0].pose[PoseChannel::HeadYaw],0.8),"guardian gaze yaw contract");
+  check(near(guardian_frames[10].actors[0].pose[PoseChannel::GazeX],1.0),"guardian gaze eye tracking stays bounded");
+  check(guardian_frames[30].actors[0].pose[PoseChannel::HeadYaw]==0.0,"guardian gaze resets");
+  m.actors[0].role="hero";
+  auto hero_frames=compile_movie(m);
+  check(near(hero_frames[10].actors[0].pose[PoseChannel::HeadYaw],1.1),"hero gaze yaw contract");
+  // Downed target pitch uses the role pitch bound too.
+  MovieIR pitched;pitched.actors={{"g",{0,0,0},false,false,false,"guardian"},{"t",{0.9,0,0.1},false,false,true}};pitched.ticks=20;
+  pitched.poses={{"g","gaze",0,20,{0,0,0},"t"}};
+  auto gp=compile_movie(pitched);
+  check(near(gp[10].actors[0].pose[PoseChannel::HeadPitch],0.5),"guardian gaze pitch contract");
+  check(near(gp[10].actors[0].pose[PoseChannel::GazeY],1.0),"guardian gaze pitch eye tracking");
+  pitched.actors[0].role="hero";
+  check(near(compile_movie(pitched)[10].actors[0].pose[PoseChannel::HeadPitch],0.6),"hero gaze pitch contract");
+  // Invalid role identifiers fail validation instead of falling back.
+  pitched.actors[0].role="Guardian";
+  rejects([&]{compile_movie(pitched);});
+  rejects([&]{validate(pitched);});
+ }
+ {
+  // Guardian reaction torso lean is bounded to the upright role limit, while
+  // hero keeps its wider limit.
+  MovieIR m;m.ticks=40;m.actors={{"attacker",{-0.6,0,0},true,false,false,"hero"},{"guard",{0.6,0,0},false,false,false,"guardian"}};
+  m.combat={{"strike","attacker","guard",0,30}};
+  auto guardian_frames=compile_movie(m);
+  check(guardian_frames[18].actors[1].reaction>0.99,"reaction still peaks");
+  check(guardian_frames[18].actors[1].pose[PoseChannel::TorsoPitch]>=-0.15-1e-9&&guardian_frames[18].actors[1].pose[PoseChannel::TorsoPitch]<-0.14,"guardian torso lean contract");
+  m.actors[1].role="hero";
+  auto hero_frames=compile_movie(m);
+  check(hero_frames[18].actors[1].pose[PoseChannel::TorsoPitch]>=-0.35-1e-9&&hero_frames[18].actors[1].pose[PoseChannel::TorsoPitch]<-0.34,"hero torso lean contract");
+  // Expressions remain available for roles that allow them.
+  MovieIR expr;expr.ticks=30;expr.actors={{"g",{0,0,0},false,false,false,"guardian"}};
+  expr.poses={{"g","expression",0,30,{1,0,0},"","happy"}};
+  check(compile_movie(expr)[15].actors[0].pose[PoseChannel::Happy]>0.99,"guardian expression channel enabled");
+ }
+ {
+  // Scripted fall/downed and recover poses keep their full defeat torso pose;
+  // upright partners still obey the role contract.
+  MovieIR m;m.ticks=60;m.actors={{"g",{0,0,0},false,false,false,"guardian"},{"e",{2,0,0},false,false,false,"explorer"}};
+  m.air={{"g","fall",0,24},{"g","recover",30,54},{"e","fall",0,24},{"e","recover",30,54}};
+  auto frames=compile_movie(m);
+  for(size_t i=0;i<2;++i){
+   check(frames[24].actors[i].downed&&frames[24].actors[i].pose[PoseChannel::TorsoPitch]>1.3,"downed defeat preserves torso pose");
+   check(!frames[54].actors[i].downed&&frames[54].actors[i].pose[PoseChannel::TorsoPitch]==0.0,"recovered actor returns upright");
+  }
+ }
+ {
+  // Contract helper clamps head roll, preserves downed torso, rejects bad input.
+  PoseChannels p;p[PoseChannel::HeadRoll]=0.45;p[PoseChannel::TorsoPitch]=0.3;p[PoseChannel::HeadYaw]=1.05;
+  auto guardian=apply_role_contract_pose(p,"guardian",false);
+  check(near(guardian[PoseChannel::HeadRoll],0.4)&&near(guardian[PoseChannel::HeadYaw],0.8)&&near(guardian[PoseChannel::TorsoPitch],0.15),"contract helper guardian limits");
+  auto hero_pose=apply_role_contract_pose(p,"hero",false);
+  check(near(hero_pose[PoseChannel::HeadRoll],0.45)&&near(hero_pose[PoseChannel::HeadYaw],1.05)&&near(hero_pose[PoseChannel::TorsoPitch],0.3),"contract helper hero limits");
+  auto downed=apply_role_contract_pose(p,"guardian",true);
+  check(near(downed[PoseChannel::TorsoPitch],0.3)&&near(downed[PoseChannel::HeadYaw],0.8),"downed contract helper exemption");
+  PoseChannels bad=p;bad[PoseChannel::HeadYaw]=std::numeric_limits<double>::quiet_NaN();
+  rejects([&]{apply_role_contract_pose(bad,"guardian",false);});
+  rejects([&]{apply_role_contract_pose(p,"Guardian",false);});
+  rejects([&]{apply_role_contract_pose(p,"bad-role",false);});
+ }
+
  // Strict recipe validation rejects unsupported values with no silent fallback.
  auto bad_recipe=[&](auto mutate){
   CharacterRecipe r;mutate(r);
@@ -182,6 +251,7 @@ int main(){try{
  auto& kael=roles.appearances.at("kael");auto& mira=roles.appearances.at("mira");
  check(kael.role=="warrior"&&!kael.accessories.empty()&&kael.height>1.8,"warrior role defaults");
  check(mira.role=="explorer"&&mira.accessories.size()>=2&&mira.height<1.8,"explorer role defaults");
+ check(roles.scenes[0].movie.actors[0].role=="warrior"&&roles.scenes[0].movie.actors[1].role=="explorer","planner actor roles carried into timeline");
  validate_character_recipe(kael);validate_character_recipe(mira);
  auto json=story_json(roles);
  check(json.find("\"role\":\"warrior\"")!=std::string::npos,"role metadata serialized");

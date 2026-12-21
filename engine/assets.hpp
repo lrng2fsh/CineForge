@@ -42,9 +42,10 @@ inline std::vector<std::string> normalized_accessories(const std::vector<std::st
  }
  return out;
 }
-// Role contracts are static capability metadata checked at validation time.
-// Head limits mirror the clamped head pose channels; torso contract limits are
-// conservative upright-role bounds (scripted downed poses may exceed them).
+// Role contracts bound head and upright torso pose channels for each role.
+// apply_role_contract_pose() enforces them in native compilation; the Godot
+// adapter applies the same limits from the compiled pose and role metadata.
+// Scripted downed/fall torso poses are intentionally exempt.
 inline constexpr double kRigHeadYawLimit=1.1;
 inline constexpr double kRigHeadPitchLimit=0.6;
 inline constexpr double kRigHeadRollLimit=0.5;
@@ -87,6 +88,29 @@ inline void validate_joint_request(const std::string& role,const JointRequest& r
  std::string hand=req.hand.empty()?c.primary_hand:req.hand;
  if(hand!="left_hand"&&hand!="right_hand")throw std::invalid_argument("unsupported hand attachment: "+hand);
  if(req.expression&&!c.expressions)throw std::invalid_argument("role does not support expression channels");
+}
+// Apply the role contract to a compiled pose. Head channels and upright torso
+// pitch are clamped to both the role and rig limits; downed/fall/recover torso
+// poses are intentionally preserved, and expressions are zeroed if disallowed.
+inline PoseChannels apply_role_contract_pose(PoseChannels p,const std::string& role,bool downed){
+ if(!valid_identifier(role))throw std::invalid_argument("invalid role identifier");
+ if(!pose_finite(p))throw std::invalid_argument("non-finite pose for role "+role);
+ auto c=role_contract(role);
+ auto clamp_channel_to=[&](PoseChannel ch,double limit){
+  double bound=std::min(limit,channel_info(ch).maximum);
+  p[ch]=std::clamp(p[ch],-bound,bound);
+ };
+ clamp_channel_to(PoseChannel::HeadYaw,c.head_yaw_limit);
+ clamp_channel_to(PoseChannel::HeadPitch,c.head_pitch_limit);
+ clamp_channel_to(PoseChannel::HeadRoll,c.head_roll_limit);
+ if(!downed){
+  double torso=std::min(c.torso_pitch_limit,kRigTorsoPitchLimit);
+  p[PoseChannel::TorsoPitch]=std::clamp(p[PoseChannel::TorsoPitch],-torso,torso);
+ }
+ if(!c.expressions){
+  for(auto ch:{PoseChannel::Happy,PoseChannel::Worried,PoseChannel::Angry,PoseChannel::Surprised,PoseChannel::Sad})p[ch]=0.0;
+ }
+ return p;
 }
 inline bool is_safe_local_asset_path(std::string_view path){
  if(path.empty()||path.size()>240||path.front()=='/'||path.back()=='/')return false;

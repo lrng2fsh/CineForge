@@ -69,11 +69,12 @@ func apply_face_channels(actor: Node3D, pose: Dictionary) -> void:
 		return
 	var rig: Dictionary = actor.get_meta("face_rig")
 	var size: Vector3 = rig["size"]
-	var happy: float = clampf(float(pose.get("happy", 0.0)), 0.0, 1.0)
-	var worried: float = clampf(float(pose.get("worried", 0.0)), 0.0, 1.0)
-	var angry: float = clampf(float(pose.get("angry", 0.0)), 0.0, 1.0)
-	var surprised: float = clampf(float(pose.get("surprised", 0.0)), 0.0, 1.0)
-	var sad: float = clampf(float(pose.get("sad", 0.0)), 0.0, 1.0)
+	var expressions_enabled: bool = bool(actor.get_meta("role_contract", {}).get("expressions", true))
+	var happy: float = clampf(float(pose.get("happy", 0.0)), 0.0, 1.0) if expressions_enabled else 0.0
+	var worried: float = clampf(float(pose.get("worried", 0.0)), 0.0, 1.0) if expressions_enabled else 0.0
+	var angry: float = clampf(float(pose.get("angry", 0.0)), 0.0, 1.0) if expressions_enabled else 0.0
+	var surprised: float = clampf(float(pose.get("surprised", 0.0)), 0.0, 1.0) if expressions_enabled else 0.0
+	var sad: float = clampf(float(pose.get("sad", 0.0)), 0.0, 1.0) if expressions_enabled else 0.0
 	var blink: float = clampf(float(pose.get("blink", 0.0)), 0.0, 1.0)
 	var gaze_x: float = clampf(float(pose.get("gaze_x", 0.0)), -1.0, 1.0)
 	var gaze_y: float = clampf(float(pose.get("gaze_y", 0.0)), -1.0, 1.0)
@@ -118,14 +119,22 @@ func apply_face_channels(actor: Node3D, pose: Dictionary) -> void:
 func apply_pose_channels(actor: Node3D, limbs: Array, sword: Node3D, sample: Dictionary, pose: Dictionary) -> void:
 	var yaw: float = float(pose.get("yaw", sample.get("yaw", 0.0)))
 	var offset := Vector3(float(pose.get("root_x", 0.0)), float(pose.get("root_y", 0.0)), float(pose.get("root_z", 0.0)))
+	var rig: Dictionary = actor.get_meta("role_contract", {})
+	var yaw_limit: float = clampf(float(rig.get("head_yaw_limit", 1.1)), 0.0, 1.1)
+	var pitch_limit: float = clampf(float(rig.get("head_pitch_limit", 0.6)), 0.0, 0.6)
+	var roll_limit: float = clampf(float(rig.get("head_roll_limit", 0.5)), 0.0, 0.5)
+	var torso_pitch: float = float(pose.get("torso_pitch", 0.0))
+	if not bool(sample.get("downed", false)):
+		var torso_limit: float = clampf(float(rig.get("torso_pitch_limit", 0.35)), 0.0, 0.35)
+		torso_pitch = clampf(torso_pitch, -torso_limit, torso_limit)
 	actor.position = Vector3(sample.position) + Basis(Vector3.UP, yaw) * offset
-	actor.rotation = Vector3(float(pose.get("torso_pitch", 0.0)), yaw + float(pose.get("torso_yaw", 0.0)), float(pose.get("torso_roll", 0.0)))
+	actor.rotation = Vector3(torso_pitch, yaw + float(pose.get("torso_yaw", 0.0)), float(pose.get("torso_roll", 0.0)))
 	if actor.has_meta("head_pivot"):
 		var head_pivot: Node3D = actor.get_meta("head_pivot")
 		head_pivot.rotation = Vector3(
-			clampf(float(pose.get("head_pitch", 0.0)), -0.6, 0.6),
-			clampf(float(pose.get("head_yaw", 0.0)), -1.1, 1.1),
-			clampf(float(pose.get("head_roll", 0.0)), -0.5, 0.5))
+			clampf(float(pose.get("head_pitch", 0.0)), -pitch_limit, pitch_limit),
+			clampf(float(pose.get("head_yaw", 0.0)), -yaw_limit, yaw_limit),
+			clampf(float(pose.get("head_roll", 0.0)), -roll_limit, roll_limit))
 	apply_face_channels(actor, pose)
 	if limbs.size() >= 4:
 		limbs[0].rotation = Vector3(float(pose.get("left_arm_pitch", 0.0)), 0.0, float(pose.get("left_arm_roll", 0.0)))

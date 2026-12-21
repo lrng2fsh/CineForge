@@ -179,7 +179,7 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
   previous=spec.location;
   Navigator nav(generate_stage(spec.world).obstacles);
   auto& beats=spec.beats;
-  for(auto& a:p.cast)scene.movie.actors.push_back({a.id,positions.at(a.id),swords.at(a.id),a.role=="zombie",downed.at(a.id)});
+  for(auto& a:p.cast)scene.movie.actors.push_back({a.id,positions.at(a.id),swords.at(a.id),a.role=="zombie",downed.at(a.id),a.role});
   auto registry=default_capabilities();
   unsigned cursor=0;
   auto action=[&](std::string kind,std::string actor,unsigned begin,unsigned end,Vec3 dest,std::string target={}){

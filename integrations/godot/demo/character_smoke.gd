@@ -94,12 +94,45 @@ func _run():
 		if not bridge.character_asset(invalid[i]).is_empty():
 			_fail(6, "Invalid recipe accepted by bridge at index " + str(i))
 			return
+	# Role contracts are exposed to the adapter and enforced in compile_scene.
+	var guardian_contract: Dictionary = bridge.role_contract("guardian")
+	if guardian_contract.is_empty() or absf(float(guardian_contract.get("head_yaw_limit", 0.0)) - 0.8) > 0.0001 \
+		or absf(float(guardian_contract.get("torso_pitch_limit", 0.0)) - 0.15) > 0.0001 \
+		or not bool(guardian_contract.get("expressions", false)) or not bridge.role_contract("Guardian").is_empty():
+		_fail(10, "Role contract lookup or validation failed")
+		return
+	var scene_doc := {
+		"appearances": {"g": {"role": "guardian"}},
+		"world": {"biome": "forest"},
+		"version": 1, "fps": 30, "ticks": 30,
+		"actors": [{"id": "g", "start": [0, 0, 0]}, {"id": "t", "start": [1.0, 0, 0]}],
+		"actions": [{"kind": "gaze", "actor": "g", "begin": 0, "end": 30, "destination": [0, 0, 0], "target": "t"}],
+		"shots": [{"begin": 0, "end": 31, "kind": "wide", "blend": 0}],
+		"dialogue": []
+	}
+	var scene_frames: Array = bridge.compile_scene(scene_doc)
+	if scene_frames.size() != 31:
+		_fail(11, "Role-aware compile_scene failed")
+		return
+	var scene_sample: Dictionary = scene_frames[10]["actors"][0]
+	if str(scene_sample.get("role", "")) != "guardian" \
+		or absf(float(scene_sample["pose"]["head_yaw"]) - 0.8) > 0.001 \
+		or absf(float(scene_sample["pose"]["gaze_x"]) - 1.0) > 0.001:
+		_fail(11, "compile_scene did not enforce guardian head limits")
+		return
+	var bad_scene: Dictionary = scene_doc.duplicate(true)
+	bad_scene["appearances"]["g"]["role"] = "Guardian"
+	if not bridge.compile_scene(bad_scene).is_empty():
+		_fail(12, "compile_scene accepted an invalid role in appearances")
+		return
 	# Actual actor construction attaches accessories to the head or torso root.
 	var builder = preload("res://main.gd").new()
 	var stage := Node3D.new()
 	root.add_child(stage)
 	var actor := Node3D.new()
 	stage.add_child(actor)
+	actor.set_meta("role", "guardian")
+	actor.set_meta("role_contract", guardian_contract)
 	var built: Dictionary = builder.build_actor_visuals(actor, blocks, [], 0)
 	if built.is_empty():
 		builder.free()
@@ -149,6 +182,23 @@ func _run():
 	if torso_node.global_position.distance_to(torso_before) > 0.001:
 		builder.free()
 		_fail(9, "Torso accessory moved with the head pivot")
+		return
+	# Godot pose mapping applies the role contract but preserves downed defeat poses.
+	var combat = preload("res://combat_rig.gd").new()
+	var contract_sample := {"position": Vector3.ZERO, "yaw": 0.0, "attachment": "none", "downed": false,
+		"pose": {"head_yaw": 1.1, "head_pitch": 0.6, "head_roll": 0.5, "torso_pitch": 0.4}}
+	combat.apply(actor, built["limbs"], null, contract_sample)
+	if absf(head_pivot.rotation.y - 0.8) > 0.001 or absf(head_pivot.rotation.x - 0.5) > 0.001 \
+		or absf(head_pivot.rotation.z - 0.4) > 0.001 or absf(actor.rotation.x - 0.15) > 0.001:
+		builder.free()
+		_fail(13, "Godot rig did not enforce guardian role limits")
+		return
+	contract_sample["downed"] = true
+	contract_sample["pose"]["torso_pitch"] = 1.35
+	combat.apply(actor, built["limbs"], null, contract_sample)
+	if absf(actor.rotation.x - 1.35) > 0.001 or absf(head_pivot.rotation.y - 0.8) > 0.001:
+		builder.free()
+		_fail(14, "Godot rig did not preserve downed torso or clamp head")
 		return
 	# main.gd owns a not-yet-added Camera3D and dialogue Node; release them before leaving the tree.
 	var builder_camera = builder.get("camera")

@@ -162,8 +162,16 @@ func _ready():
 			frames.clear()
 			get_tree().quit(7)
 			return
+		var contract: Dictionary = bridge.role_contract(str(recipe.get("role", "hero")))
+		if contract.is_empty():
+			push_error("Invalid character role for actor: " + actor_id)
+			frames.clear()
+			get_tree().quit(7)
+			return
 		var actor := Node3D.new()
 		add_child(actor)
+		actor.set_meta("role", str(recipe.get("role", "hero")))
+		actor.set_meta("role_contract", contract)
 		var built: Dictionary = build_actor_visuals(actor, blocks, frames, j)
 		if built.is_empty():
 			push_error("Invalid character geometry for actor: " + actor_id)
