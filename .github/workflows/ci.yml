@@ -14,6 +14,13 @@ jobs:
       - run: cmake -S . -B build
       - run: cmake --build build --config Release
       - run: ctest --test-dir build -C Release --output-on-failure
+      - name: Speech/audio Python tests (Unix)
+        if: runner.os != 'Windows'
+        run: python3 -m unittest tests/speech_provider_tests.py tests/audio_pipeline_tests.py
+      - name: Speech/audio Python tests (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: python -m unittest tests\speech_provider_tests.py tests\audio_pipeline_tests.py
       - name: Windows text planner smoke
         if: runner.os == 'Windows'
         shell: powershell

@@ -61,6 +61,14 @@ class SpeechVoiceRoutingTests(unittest.TestCase):
         self.assertEqual(line["voice"], "deep")
         self.assertTrue(line["audio"].startswith("res://audio/"))
         self.assertEqual(len(line["amplitudes"]), 15)
+        self.assertEqual(len(line["visemes"]), 15)
+        self.assertTrue(all(0 <= v <= 4 for v in line["visemes"]))
+        self.assertEqual([line["visemes"][i] for i in (0, 3, 12)], [0, 2, 4])
+        wav_path = self.output.parent / "audio" / Path(line["audio"]).name
+        with wave.open(str(wav_path)) as wav:
+            values = [x[0] for x in __import__("struct").iter_unpack("<h", wav.readframes(wav.getnframes()))]
+        self.assertTrue(all(abs(v) <= 27853 for v in values))
+        self.assertGreaterEqual(max(abs(v) for v in values), 27850)
 
     def test_legacy_actor_voice_map_remains_a_fallback(self):
         voices = {"kael": {"en": {"piper": "legacy-kael.onnx"}}}
@@ -121,6 +129,43 @@ class SpeechVoiceRoutingTests(unittest.TestCase):
                 "schema": "cineforge.voice-map.v1", "styles": {}, "extra": True
             })
         self.assertEqual(self.fake.voices, [])
+
+    def test_dialogue_mode_override_and_subtitle_toggle(self):
+        source = json.loads(self.source.read_text(encoding="utf-8"))
+        source["dialogue"][0]["bubble"] = False
+        self.source.write_text(json.dumps(source), encoding="utf-8")
+        speech.prepare(self.source, self.output, "en", "piper", {
+            "schema": "cineforge.voice-map.v1", "styles": {"deep": {"en": {"piper": "deep.onnx"}}}
+        }, dialogue_mode="none")
+        result = json.loads(self.output.read_text(encoding="utf-8"))
+        self.assertEqual(result["dialogue_mode"], "none")
+        self.assertFalse(result["dialogue"][0]["bubble"])
+        with self.assertRaisesRegex(ValueError, "Unsupported dialogue mode"):
+            speech.prepare(self.source, self.output, "en", "piper", {}, dialogue_mode="invalid")
+
+    def test_language_registry_and_hmong_feasibility_gate(self):
+        registry = speech.load_language_registry(Path(__file__).resolve().parents[1] / "config" / "speech_languages.json")
+        self.assertEqual(registry["languages"]["hmn"]["status"], "feasibility_review_required")
+        with self.assertRaisesRegex(ValueError, "Unknown language: xx"):
+            speech.prepare(self.source, self.output, "xx", "piper", {}, registry=registry)
+        speech.validate_language(registry, "en")
+        source = json.loads(self.source.read_text(encoding="utf-8"))
+        source["dialogue"][0]["translations"] = {"hmn": "Nyob zoo."}
+        self.source.write_text(json.dumps(source), encoding="utf-8")
+        voices = {"schema": "cineforge.voice-map.v1", "styles": {"deep": {"hmn": {"piper": "hmn.onnx"}}}}
+        with self.assertRaisesRegex(ValueError, "feasibility review: hmn"):
+            speech.prepare(self.source, self.output, "hmn", "piper", voices, registry=registry)
+        self.assertEqual(self.fake.voices, [])
+        speech.prepare(self.source, self.output, "hmn", "piper", voices, registry=registry,
+                       allow_unverified_language=True, dialogue_mode="bubbles")
+        result = json.loads(self.output.read_text(encoding="utf-8"))
+        self.assertEqual(result["language"], "hmn")
+        self.assertEqual(result["dialogue"][0]["text"], "Nyob zoo.")
+        self.assertEqual(result["dialogue_mode"], "bubbles")
+        bad_registry = self.root / "bad-registry.json"
+        bad_registry.write_text(json.dumps({"schema": "bad", "languages": {}}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Unsupported language registry schema"):
+            speech.load_language_registry(bad_registry)
 
 
 if __name__ == "__main__":

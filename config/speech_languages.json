@@ -1,0 +1,9 @@
+{
+  "schema": "cineforge.language-registry.v1",
+  "languages": {
+    "en": {"name": "English", "status": "supported", "notes": "Reference language; provider voice/model support must still be verified locally."},
+    "es": {"name": "Spanish", "status": "translation_required", "notes": "Supply dialogue translations; provider voice support must be verified locally."},
+    "fr": {"name": "French", "status": "translation_required", "notes": "Supply dialogue translations; provider voice support must be verified locally."},
+    "hmn": {"name": "Hmong", "status": "feasibility_review_required", "notes": "No validated Piper/OpenAI Hmong voice/model or native-speaker quality review is recorded. Verify provider support and quality before use; the example text does not establish speech support."}
+  }
+}

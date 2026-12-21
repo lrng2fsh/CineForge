@@ -106,6 +106,7 @@ func apply_face_channels(actor: Node3D, pose: Dictionary) -> void:
 		brow.rotation = Vector3(0.0, 0.0, brow_roll)
 	var mouth: Node3D = rig["mouth"]
 	mouth.scale.x = clampf(1.0 + 0.22 * happy - 0.12 * worried - 0.20 * sad - 0.10 * angry + 0.04 * surprised, 0.55, 1.4)
+	mouth.set_meta("expression_scale_x", mouth.scale.x)
 	var corner_lift: float = (0.075 * happy - 0.025 * worried - 0.055 * sad - 0.015 * angry + 0.01 * surprised) * size.y
 	var corners: Array = rig["mouth_corners"]
 	for corner_node in corners:

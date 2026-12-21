@@ -91,11 +91,18 @@ func configure(doc: Dictionary, actors: Array, samples: Array) -> bool:
 			stream = load(path) as AudioStream
 			if stream == null:
 				return false
-		lines.append({"actor":id,"begin":begin,"end":end,"text":str(line.get("text","")),"voice":voice,"bubble":mode in ["both","bubbles"] and bool(line.get("bubble",true)),"stream":stream,"mouth":mode != "none","expression":str(line.get("expression","neutral")),"amplitudes":line.get("amplitudes",[])})
+		var raw_visemes: Variant = line.get("visemes", [])
+		if not raw_visemes is Array or raw_visemes.size() > int(doc.ticks):
+			return false
+		for viseme in raw_visemes:
+			if not (viseme is int or viseme is float) or float(viseme) != float(int(viseme)) or int(viseme) < 0 or int(viseme) > 4:
+				return false
+		lines.append({"actor":id,"begin":begin,"end":end,"text":str(line.get("text","")),"voice":voice,"bubble":mode in ["both","bubbles"] and bool(line.get("bubble",true)),"stream":stream,"mouth":mode != "none","expression":str(line.get("expression","neutral")),"amplitudes":line.get("amplitudes",[]),"visemes":raw_visemes})
 	return true
 func advance(tick: int):
 	for id in mouths:
 		mouths[id].scale.y = 1.0 if mouth_custom.get(id, false) else 0.15
+		mouths[id].scale.x = float(mouths[id].get_meta("expression_scale_x", 1.0))
 		heads[id].rotation.z = 0.0
 	for label in bubbles.values():
 		label.visible = false
@@ -112,10 +119,29 @@ func advance(tick: int):
 				var openness: float = 0.2 + 0.8 * abs(sin(float(elapsed) / fps * 19.0))
 				if line.amplitudes is Array and elapsed < line.amplitudes.size():
 					openness = clampf(float(line.amplitudes[elapsed]),0.0,1.0)
+				var shape_width: float = 1.0
+				if line.visemes is Array and elapsed < line.visemes.size():
+					var viseme: int = int(line.visemes[elapsed])
+					var viseme_open: float = 0.10
+					match viseme:
+						1:
+							shape_width = 0.86
+							viseme_open = 0.45
+						2:
+							shape_width = 0.96
+							viseme_open = 0.70
+						3:
+							shape_width = 1.10
+							viseme_open = 1.0
+						4:
+							shape_width = 0.82
+							viseme_open = 0.80
+					openness = clampf(openness * viseme_open, 0.0, 1.0)
 				if mouth_custom.get(line.actor, false):
 					mouths[line.actor].scale.y = 1.0 + 1.8 * openness
 				else:
 					mouths[line.actor].scale.y = maxf(0.15, openness)
+				mouths[line.actor].scale.x = float(mouths[line.actor].get_meta("expression_scale_x", 1.0)) * shape_width
 				var tilt: float = 0.06 if line.expression == "happy" else 0.025
 				heads[line.actor].rotation.z = tilt * sin(float(elapsed)/fps*5.0)
 			if tick == line.begin and line.stream != null:

@@ -155,6 +155,18 @@ int main(){
   rejects([&]{resolve_story_json(R"({"scenes":[{"id":"w","location":"rainwood","version":1,"fps":30,"ticks":20,"world":{"biome":"forest","weather":"hail"},"actors":[{"id":"hero","start":[0,0,0]}],"actions":[]}]})");},"unknown weather accepted");
   rejects([&]{resolve_story_json(R"({"scenes":[{"id":"w","location":"rainwood","version":1,"fps":30,"ticks":20,"actors":[{"id":"hero","start":[0,0,0]}],"actions":[],"fades":[{"begin":0,"end":10,"from":1,"to":0},{"begin":5,"end":15,"from":0,"to":1}]}]})");},"overlapping fades accepted");
 
+  // Scene music and SFX references are validated and preserved.
+  const char* audioSource=R"({"scenes":[
+    {"id":"a1","location":"square","version":1,"fps":30,"ticks":30,
+     "actors":[{"id":"hero","start":[0,0,0]}],"actions":[],
+     "music":"res://audio/generated/loop.wav",
+     "sfx":[{"tick":10,"audio":"res://audio/generated/chime.wav"}]}
+  ]})";
+  auto audioScene=resolve_story_document(parse_json(audioSource));
+  check(audioScene.at("scenes").items[0].at("music").text=="res://audio/generated/loop.wav"&&audioScene.at("scenes").items[0].at("sfx").items.size()==1,"resolver music/sfx");
+  rejects([&]{resolve_story_json(R"({"scenes":[{"id":"a","location":"square","version":1,"fps":30,"ticks":30,"actors":[{"id":"hero","start":[0,0,0]}],"actions":[],"music":"res://audio/../secret.wav"}]})");},"unsafe music path accepted");
+  rejects([&]{resolve_story_json(R"({"scenes":[{"id":"a","location":"square","version":1,"fps":30,"ticks":30,"actors":[{"id":"hero","start":[0,0,0]}],"actions":[],"sfx":[{"tick":99,"audio":"res://audio/generated/chime.wav"}]}]})");},"out-of-range sfx tick accepted");
+
   // Navigation is validated through the same obstacle-aware route used by the renderer.
   const char* navSource=R"({
     "scenes":[

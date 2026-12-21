@@ -18,3 +18,4 @@ build/
 # Local scratch files intentionally kept out of version control
 /Modelfile
 /zombie-story.json
+*.import

@@ -258,5 +258,38 @@ func _run():
 		push_error("Empty torch FX list failed")
 		quit(32)
 		return
+	# Approximate visemes vary mouth shape while preserving expression base width.
+	var vis_dialogue = preload("res://dialogue.gd").new()
+	stage.add_child(vis_dialogue)
+	var vis_doc := {"fps": 30, "ticks": 30, "dialogue_mode": "bubbles", "appearances": {"test": {}},
+		"dialogue": [{"actor": "test", "begin": 0, "end": 10, "text": "Hi", "visemes": [0, 3, 4, 1, 2]}]}
+	if not vis_dialogue.configure(vis_doc, [actor], [{"id": "test"}]):
+		push_error("Viseme dialogue configuration failed")
+		quit(33)
+		return
+	rig.apply(actor, limbs, sword, face_sample)
+	var expr_width: float = face_mouth.scale.x
+	vis_dialogue.advance(1)
+	if face_mouth.scale.x <= expr_width * 1.05:
+		push_error("Wide viseme did not widen mouth")
+		quit(33)
+		return
+	vis_dialogue.advance(3)
+	if absf(face_mouth.scale.x - expr_width * 0.86) > 0.001:
+		push_error("Narrow viseme did not narrow mouth")
+		quit(34)
+		return
+	vis_dialogue.advance(0)
+	if absf(face_mouth.scale.x - expr_width) > 0.001:
+		push_error("Closed viseme did not reset expression width")
+		quit(34)
+		return
+	var bad_vis = preload("res://dialogue.gd").new()
+	stage.add_child(bad_vis)
+	if bad_vis.configure({"fps": 30, "ticks": 30, "dialogue_mode": "bubbles", "appearances": {},
+		"dialogue": [{"actor": "test", "begin": 0, "end": 10, "text": "Hi", "visemes": [5]}]}, [actor], [{"id": "test"}]):
+		push_error("Invalid viseme value accepted")
+		quit(35)
+		return
 	print("CineForge visual smoke passed")
 	quit()

@@ -28,6 +28,49 @@ class OpenAI:
 PROVIDERS = {"piper": Piper, "openai": OpenAI}
 VOICE_STYLES = {"neutral", "clear", "deep", "whisper"}
 VOICE_CONFIG_SCHEMA = "cineforge.voice-map.v1"
+DIALOGUE_MODES = {"both", "audio", "bubbles", "none"}
+LANGUAGE_REGISTRY_SCHEMA = "cineforge.language-registry.v1"
+LANGUAGE_STATUSES = {"supported", "translation_required", "feasibility_review_required"}
+VOWEL_VISEMES = {"a": 3, "e": 2, "i": 1, "o": 4, "u": 4, "y": 1}
+
+def load_language_registry(path):
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or data.get("schema") != LANGUAGE_REGISTRY_SCHEMA:
+        raise ValueError("Unsupported language registry schema")
+    unexpected = set(data) - {"schema", "languages"}
+    if unexpected:
+        raise ValueError("Unknown language registry field: " + sorted(unexpected)[0])
+    languages = data.get("languages")
+    if not isinstance(languages, dict) or not languages:
+        raise ValueError("Language registry languages must be a non-empty object")
+    for code, entry in languages.items():
+        if not isinstance(code, str) or not code or len(code) > 8:
+            raise ValueError("Invalid language code in registry")
+        if not isinstance(entry, dict):
+            raise ValueError("Language entry must be an object: " + code)
+        unknown = set(entry) - {"name", "status", "notes"}
+        if unknown:
+            raise ValueError("Unknown language field for " + code + ": " + sorted(unknown)[0])
+        if not isinstance(entry.get("name"), str) or not entry["name"]:
+            raise ValueError("Language name missing for " + code)
+        if entry.get("status") not in LANGUAGE_STATUSES:
+            raise ValueError("Invalid language status for " + code)
+        if "notes" in entry and not isinstance(entry["notes"], str):
+            raise ValueError("Language notes must be a string for " + code)
+    return data
+
+def validate_language(registry, language, allow_unverified=False):
+    if not isinstance(language, str) or not language:
+        raise ValueError("Language code is required")
+    if registry is None:
+        return
+    languages = registry.get("languages", {})
+    if language not in languages:
+        raise ValueError("Unknown language: " + language)
+    entry = languages[language]
+    if entry.get("status") == "feasibility_review_required" and not allow_unverified:
+        raise ValueError("Language requires feasibility review: " + language +
+                         " (verify provider support and pass --allow-unverified-language)")
 
 def resolve_voice(voices, actor, language, provider, style):
     """Resolve a character style to a provider voice, preserving actor-map compatibility."""
@@ -67,22 +110,63 @@ def resolve_voice(voices, actor, language, provider, style):
         "Missing speech voice for actor " + actor + " (style " + style + ", " + language + "/" + provider + ")"
     )
 
+def visemes_for_text(text, ticks):
+    """Deterministic approximate mouth shapes 0..4 from letters for each tick."""
+    letters = [ch.lower() for ch in text if ch.isalpha()]
+    if not letters or ticks <= 0:
+        return [0] * max(0, ticks)
+    result = []
+    for tick in range(ticks):
+        ch = letters[min(len(letters) - 1, (tick * len(letters)) // ticks)]
+        result.append(VOWEL_VISEMES.get(ch, 0))
+    return result
+
 def amplitudes(path, fps, ticks):
     with wave.open(str(path)) as wav:
         if wav.getsampwidth() != 2:
             return []
         rate = wav.getframerate()
         channels = wav.getnchannels()
+        if channels not in (1, 2):
+            return []
         data = wav.readframes(wav.getnframes())
-    samples = [x[0] for x in struct.iter_unpack("<h", data)]
+    frames = [x[0] for x in struct.iter_unpack("<" + ("h" * channels), data)]
     result = []
     for tick in range(ticks):
-        chunk = samples[int(tick*rate/fps)*channels:int((tick+1)*rate/fps)*channels]
-        rms = math.sqrt(sum(x*x for x in chunk)/len(chunk))/32768 if chunk else 0
-        result.append(round(min(1.0, rms*5), 4))
+        start = int(tick * rate / fps)
+        end = min(len(frames), int((tick + 1) * rate / fps))
+        chunk = frames[start:end]
+        rms = math.sqrt(sum(x * x for x in chunk) / len(chunk)) / 32768 if chunk else 0
+        result.append(round(min(1.0, rms * 5), 4))
     return result
 
-def prepare(source, output, language, provider, voices):
+def normalize_wav_peak(path, target_peak=0.85):
+    with wave.open(str(path), "rb") as wav:
+        params = wav.getparams()
+        data = wav.readframes(wav.getnframes())
+    if params.sampwidth != 2 or not data:
+        return False
+    values = [x[0] for x in struct.iter_unpack("<h", data)]
+    peak = max(abs(v) for v in values)
+    if peak == 0:
+        return False
+    gain = (target_peak * 32767.0) / peak
+    out = bytearray()
+    for sample in values:
+        scaled = int(round(max(-32768.0, min(32767.0, sample * gain))))
+        out += struct.pack("<h", scaled)
+    with wave.open(str(path), "wb") as wav:
+        wav.setnchannels(params.nchannels)
+        wav.setsampwidth(params.sampwidth)
+        wav.setframerate(params.framerate)
+        wav.writeframes(bytes(out))
+    return True
+
+def prepare(source, output, language, provider, voices, *, registry=None,
+            allow_unverified_language=False, dialogue_mode="both", normalize_audio=True):
+    validate_language(registry, language, allow_unverified_language)
+    if dialogue_mode not in DIALOGUE_MODES:
+        raise ValueError("Unsupported dialogue mode: " + str(dialogue_mode))
     doc = json.loads(source.read_text(encoding="utf-8"))
     if provider not in PROVIDERS:
         raise ValueError("Unknown speech provider")
@@ -116,6 +200,8 @@ def prepare(source, output, language, provider, voices):
                 with wave.open(str(temp)) as wav:
                     if wav.getnframes() == 0:
                         raise ValueError("Empty speech")
+                if normalize_audio:
+                    normalize_wav_peak(temp)
                 temp.replace(target)
             finally:
                 temp.unlink(missing_ok=True)
@@ -125,8 +211,9 @@ def prepare(source, output, language, provider, voices):
             raise ValueError("Speech exceeds scheduled duration: "+line["actor"])
         line["audio"] = "res://audio/"+target.name
         line["amplitudes"] = amplitudes(target, doc["fps"], line["end"]-line["begin"])
+        line["visemes"] = visemes_for_text(line["text"], line["end"]-line["begin"])
     doc["language"] = language
-    doc["dialogue_mode"] = "both"
+    doc["dialogue_mode"] = dialogue_mode
     output.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
 
 if __name__ == "__main__":
@@ -136,5 +223,14 @@ if __name__ == "__main__":
     p.add_argument("--language", required=True)
     p.add_argument("--provider", choices=PROVIDERS, required=True)
     p.add_argument("--voices", type=Path, required=True)
+    p.add_argument("--language-registry", type=Path,
+                   default=Path(__file__).resolve().parent.parent / "config" / "speech_languages.json")
+    p.add_argument("--allow-unverified-language", action="store_true")
+    p.add_argument("--dialogue-mode", choices=sorted(DIALOGUE_MODES), default="both")
+    p.add_argument("--no-normalize", action="store_true")
     a = p.parse_args()
-    prepare(a.source, a.output, a.language, a.provider, json.loads(a.voices.read_text(encoding="utf-8")))
+    prepare(a.source, a.output, a.language, a.provider,
+            json.loads(a.voices.read_text(encoding="utf-8")),
+            registry=load_language_registry(a.language_registry),
+            allow_unverified_language=a.allow_unverified_language,
+            dialogue_mode=a.dialogue_mode, normalize_audio=not a.no_normalize)

@@ -11,6 +11,8 @@ var dialogue = preload("res://dialogue.gd").new()
 var visuals = preload("res://visual_style.gd").new()
 var weather_fx: Node3D = null
 var torch_fx: Node3D = null
+var music_player: AudioStreamPlayer = null
+var sfx_events: Array = []
 var fade_layer: CanvasLayer
 var fade_rect: ColorRect
 func box(parent: Node3D, size: Vector3, center: Vector3, color: Color, surface: String = "solid", imported_texture: Texture2D = null) -> MeshInstance3D:
@@ -261,6 +263,46 @@ func _ready():
 		frames.clear()
 		get_tree().quit(6)
 		return
+	if doc.has("music"):
+		var music_path: String = str(doc.get("music", ""))
+		if not music_path.begins_with("res://audio/") or ".." in music_path:
+			frames.clear()
+			get_tree().quit(10)
+			return
+		var music_stream := load(music_path) as AudioStream
+		if music_stream == null:
+			frames.clear()
+			get_tree().quit(10)
+			return
+		music_player = AudioStreamPlayer.new()
+		music_player.stream = music_stream
+		music_player.volume_db = -9.0
+		add_child(music_player)
+		music_player.finished.connect(_loop_music)
+		music_player.play()
+	if doc.has("sfx"):
+		var raw_sfx: Variant = doc.get("sfx", [])
+		if not raw_sfx is Array or raw_sfx.size() > 128:
+			frames.clear()
+			get_tree().quit(10)
+			return
+		for event in raw_sfx:
+			if not event is Dictionary:
+				frames.clear()
+				get_tree().quit(10)
+				return
+			var sfx_tick: int = int(event.get("tick", -1))
+			var sfx_path: String = str(event.get("audio", ""))
+			if sfx_tick < 0 or sfx_tick > int(doc.ticks) or not sfx_path.begins_with("res://audio/") or ".." in sfx_path:
+				frames.clear()
+				get_tree().quit(10)
+				return
+			var sfx_stream := load(sfx_path) as AudioStream
+			if sfx_stream == null:
+				frames.clear()
+				get_tree().quit(10)
+				return
+			sfx_events.append({"tick": sfx_tick, "stream": sfx_stream})
 	for o in frames[0].objects:
 		var mesh := box(self,Vector3(0.3,0.3,0.3),o.position,Color(0.88,0.66,0.28),"wood")
 		scene_objects[o.id] = mesh
@@ -325,6 +367,25 @@ func _process(_delta):
 		var owner_id: String = str(o.get("owner", ""))
 		mesh.visible = owner_id.is_empty() or bool(visible_actors.get(owner_id, true))
 	dialogue.advance(index)
+	for event in sfx_events:
+		if index == int(event.tick):
+			var sfx_player := AudioStreamPlayer.new()
+			sfx_player.stream = event.stream
+			sfx_player.volume_db = -3.0
+			add_child(sfx_player)
+			sfx_player.finished.connect(sfx_player.queue_free)
+			sfx_player.play()
 	index += 1
 	if index >= frames.size():
+		if music_player != null:
+			music_player.stop()
+			music_player.stream = null
+		for child in get_children():
+			if child is AudioStreamPlayer:
+				child.stop()
+				child.stream = null
+				child.free()
 		get_tree().quit()
+func _loop_music():
+	if not frames.is_empty() and index < frames.size():
+		music_player.play()

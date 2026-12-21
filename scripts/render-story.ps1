@@ -5,6 +5,9 @@ $project=Join-Path $root "integrations/godot/demo"
 $movie=Join-Path $project "movie.json"
 if($SkipBuild -and !(Test-Path -LiteralPath (Join-Path $project "bin/cineforge.dll") -PathType Leaf)){throw "Missing staged extension. Run build-windows.ps1 first."}
 Get-Command ffmpeg -ErrorAction Stop | Out-Null
+Get-Command python -ErrorAction Stop | Out-Null
+$mixer=Join-Path $PSScriptRoot "mix-dialogue-audio.py"
+$normalizer=Join-Path $PSScriptRoot "normalize-audio.py"
 $storyPath=(Resolve-Path $Story).Path
 $out=Join-Path $root "build/story"
 New-Item -ItemType Directory -Force $out | Out-Null
@@ -53,9 +56,9 @@ try {
   if($scene.fps -ne 30){throw "Renderer currently requires 30 fps"}
   $json=$scene | ConvertTo-Json -Depth 100
   $clip=Join-Path $out ("scene-{0:D4}.mp4" -f $i)
-  $key=Key ("v1|$revision|$Godot|$json")
+  $key=Key ("v3|$revision|$Godot|$json")
   $cached=Join-Path $out ("cache-"+$key+".mp4")
-  $hasAudio=@($scene.dialogue | Where-Object { $_.audio }).Count -gt 0
+  $hasAudio=([bool]$scene.music) -or (@($scene.sfx | Where-Object { $_.audio }).Count -gt 0) -or (@($scene.dialogue | Where-Object { $_.audio }).Count -gt 0)
   if($cacheAllowed -and !$hasAudio -and (Test-Path $cached) -and (Get-Item $cached).Length -gt 0){
    Copy-Item $cached $clip -Force
   } else {
@@ -65,7 +68,19 @@ try {
    }
    [IO.File]::WriteAllText($movie,$json,$utf8)
    & (Join-Path $PSScriptRoot "render-windows.ps1") -Godot $Godot
-   Run "ffmpeg" @("-y","-i",(Join-Path $root "build/cineforge-demo.avi"),"-c:v","libx264","-pix_fmt","yuv420p","-c:a","aac","-ar","48000",$clip)
+   $avi=Join-Path $root "build/cineforge-demo.avi"
+   if($hasAudio){
+    $sceneAudioJson=Join-Path $out ("scene-{0:D4}-dialogue.json" -f $i)
+    [IO.File]::WriteAllText($sceneAudioJson,$json,$utf8)
+    $audioWav=Join-Path $out ("scene-{0:D4}-audio.wav" -f $i)
+    $audioNorm=Join-Path $out ("scene-{0:D4}-audio-normalized.wav" -f $i)
+    Run "python" @($mixer,$sceneAudioJson,"--project",$project,"--output",$audioWav)
+    Run "python" @($normalizer,$audioWav,$audioNorm)
+    Run "ffmpeg" @("-y","-i",$avi,"-i",$audioNorm,"-map","0:v:0","-map","1:a:0","-c:v","libx264","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-ar","48000","-ac","2","-shortest",$clip)
+   } else {
+    $duration=([double]$scene.ticks+1.0)/[double]$scene.fps
+    Run "ffmpeg" @("-y","-i",$avi,"-f","lavfi","-t",("{0:F6}" -f $duration),"-i","anullsrc=r=48000:cl=stereo","-map","0:v:0","-map","1:a:0","-c:v","libx264","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-ar","48000","-ac","2","-shortest",$clip)
+   }
    if($cacheAllowed -and !$hasAudio){Copy-Item $clip $cached -Force}
   }
   $clips+=("file 'scene-{0:D4}.mp4'" -f $i)

@@ -1,0 +1,38 @@
+{
+  "schema": "cineforge.audio-provenance.v1",
+  "generator": "scripts/generate-audio-assets.py",
+  "seed": 42,
+  "author": "CineForge procedural generator",
+  "license": "CC0-1.0",
+  "source": "original_procedural",
+  "notes": "Deterministic original procedural SFX/music motif; no external samples or third-party audio.",
+  "assets": [
+    {
+      "id": "chime",
+      "path": "chime.wav",
+      "sha256": "f1e5714d9146837b656c19f34d1a823a9b7f2c1a0cfce05126a39d5ce8510b91",
+      "duration_seconds": 0.55,
+      "sample_rate": 24000,
+      "channels": 1,
+      "bits": 16
+    },
+    {
+      "id": "step",
+      "path": "step.wav",
+      "sha256": "240646d98eb794d1b148668baa4ddca12a64425add164013131cb2139c4e0d42",
+      "duration_seconds": 0.14,
+      "sample_rate": 24000,
+      "channels": 1,
+      "bits": 16
+    },
+    {
+      "id": "loop",
+      "path": "loop.wav",
+      "sha256": "c4b9a9e4be54f96a80b840b4fb9db5236f29b121e892915f9e2358126ca9dd8e",
+      "duration_seconds": 1.6,
+      "sample_rate": 24000,
+      "channels": 1,
+      "bits": 16
+    }
+  ]
+}

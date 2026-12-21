@@ -199,6 +199,27 @@ inline void append_obstacles(const Json& scene,std::vector<NavObstacle>& obstacl
   for(const auto& item:layout_set(parsed,seed,extent))obstacles.push_back({item.position,item.radius});
  }
 }
+inline bool safe_audio_ref(std::string_view path){
+ if(!path.starts_with("res://audio/")||path.size()>240)return false;
+ for(unsigned char c:path)if(c<0x21||c>0x7e||c=='\\')return false;
+ return path.find("..")==std::string_view::npos;
+}
+inline void validate_scene_audio(const Json& scene,unsigned ticks){
+ if(scene.has("music")){
+  const auto& path=json_string(scene.at("music"),"scene music");
+  if(!safe_audio_ref(path))throw std::invalid_argument("unsafe scene music path");
+ }
+ if(scene.has("sfx")){
+  const auto& list=scene.at("sfx");
+  if(list.kind!=Json::Kind::Array||list.items.size()>128)throw std::invalid_argument("sfx must be an array of at most 128 entries");
+  for(const auto& entry:list.items){
+   json_check_keys(entry,{"tick","audio"},"sfx event");
+   (void)json_integer(entry.at("tick"),"sfx tick",0,ticks);
+   const auto& path=json_string(entry.at("audio"),"sfx audio");
+   if(!safe_audio_ref(path))throw std::invalid_argument("unsafe sfx audio path");
+  }
+ }
+}
 inline void validate_optional_collections(const Json& scene){
  if(scene.has("dialogue")){
   const Json& dialogue=scene.at("dialogue");
@@ -239,7 +260,7 @@ inline Json resolve_story_document(const Json& input){
   try{
    Json scene=sceneList.items[index];
    json_check_keys(scene,{"id","location","world","version","fps","ticks","navigation","dialogue_mode","actors","actions",
-    "objects","object_events","shots","fades","dialogue","appearances","set_assets","layout"},"scene");
+    "objects","object_events","shots","fades","dialogue","appearances","set_assets","layout","music","sfx"},"scene");
    if(scene.at("id").kind!=Json::Kind::String||scene.at("location").kind!=Json::Kind::String)throw std::invalid_argument("id and location must be strings");
    std::string id=scene.at("id").text,location=scene.at("location").text;
    if(!valid_story_name(id))throw std::invalid_argument("invalid scene id");
@@ -252,6 +273,7 @@ inline Json resolve_story_document(const Json& input){
    unsigned ticks=static_cast<unsigned>(json_integer(scene.at("ticks"),"ticks",1,18000));
    bool navigation=scene.has("navigation")?json_bool(scene.at("navigation"),"navigation"):false;
    validate_optional_collections(scene);
+   validate_scene_audio(scene,ticks);
    if(scene.has("appearances"))(void)read_roles(nullptr,scene);
    if(rootAppearances)scene.set("appearances",*rootAppearances);
    WorldRecipe world=read_world(scene);
