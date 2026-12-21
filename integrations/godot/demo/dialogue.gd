@@ -14,8 +14,19 @@ func configure(doc: Dictionary, actors: Array, samples: Array) -> bool:
 	var raw = doc.get("dialogue", [])
 	if not raw is Array:
 		return false
+	var appearances: Variant = doc.get("appearances", {})
+	if not appearances is Dictionary:
+		return false
+	var actor_voices: Dictionary = {}
 	for j in actors.size():
 		var id: String = samples[j].id
+		var appearance: Variant = appearances.get(id, {})
+		if not appearance is Dictionary:
+			return false
+		var voice: String = str(appearance.get("voice", "neutral"))
+		if not voice in ["neutral", "clear", "deep", "whisper"]:
+			return false
+		actor_voices[id] = voice
 		if actors[j].has_meta("face_mouth") and actors[j].has_meta("face_root"):
 			# Reuse the head-pivot face so expression, blink, gaze and speech stay
 			# anchored and only scale.y is touched for speech openness.
@@ -55,6 +66,7 @@ func configure(doc: Dictionary, actors: Array, samples: Array) -> bool:
 		actors[j].add_child(label)
 		bubbles[id] = label
 		var player := AudioStreamPlayer3D.new()
+		player.set_meta("voice_style", voice)
 		actors[j].add_child(player)
 		players[id] = player
 	for line in raw:
@@ -64,6 +76,9 @@ func configure(doc: Dictionary, actors: Array, samples: Array) -> bool:
 		var begin: int = int(line.get("begin",-1))
 		var end: int = int(line.get("end",-1))
 		if not bubbles.has(id) or begin < 0 or end <= begin or end > int(doc.ticks):
+			return false
+		var voice: String = str(line.get("voice", actor_voices.get(id, "neutral")))
+		if not voice in ["neutral", "clear", "deep", "whisper"]:
 			return false
 		for previous in lines:
 			if previous.actor == id and begin < previous.end and previous.begin < end:
@@ -76,7 +91,7 @@ func configure(doc: Dictionary, actors: Array, samples: Array) -> bool:
 			stream = load(path) as AudioStream
 			if stream == null:
 				return false
-		lines.append({"actor":id,"begin":begin,"end":end,"text":str(line.get("text","")),"bubble":mode in ["both","bubbles"] and bool(line.get("bubble",true)),"stream":stream,"mouth":mode != "none","expression":str(line.get("expression","neutral")),"amplitudes":line.get("amplitudes",[])})
+		lines.append({"actor":id,"begin":begin,"end":end,"text":str(line.get("text","")),"voice":voice,"bubble":mode in ["both","bubbles"] and bool(line.get("bubble",true)),"stream":stream,"mouth":mode != "none","expression":str(line.get("expression","neutral")),"amplitudes":line.get("amplitudes",[])})
 	return true
 func advance(tick: int):
 	for id in mouths:
@@ -105,5 +120,6 @@ func advance(tick: int):
 				heads[line.actor].rotation.z = tilt * sin(float(elapsed)/fps*5.0)
 			if tick == line.begin and line.stream != null:
 				var player: AudioStreamPlayer3D = players[line.actor]
+				player.set_meta("voice_style", line.voice)
 				player.stream = line.stream
 				player.play()

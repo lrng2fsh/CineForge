@@ -37,7 +37,7 @@ func _run():
 	actor.set_meta("face_mouth", head_pivot.get_meta("face_mouth"))
 	var dialogue = preload("res://dialogue.gd").new()
 	stage.add_child(dialogue)
-	var doc := {"fps": 30, "ticks": 30, "dialogue_mode": "bubbles", "dialogue": [{"actor": "test", "begin": 0, "end": 15, "text": "Hello"}]}
+	var doc := {"fps": 30, "ticks": 30, "dialogue_mode": "bubbles", "appearances": {"test": {"voice": "deep"}}, "dialogue": [{"actor": "test", "begin": 0, "end": 15, "text": "Hello"}]}
 	if not dialogue.configure(doc, [actor], [{"id": "test"}]):
 		push_error("Dialogue configuration failed")
 		quit(4)
@@ -45,7 +45,8 @@ func _run():
 	dialogue.advance(5)
 	var face_rig: Dictionary = actor.get_meta("face_rig")
 	var face_mouth: Node3D = face_rig["mouth"]
-	if dialogue.heads["test"] != face or dialogue.mouths["test"] != face_mouth or not dialogue.bubbles["test"].visible or face_mouth.scale.y <= 1.0:
+	if dialogue.heads["test"] != face or dialogue.mouths["test"] != face_mouth or not dialogue.bubbles["test"].visible or face_mouth.scale.y <= 1.0 \
+		or dialogue.lines[0].voice != "deep" or dialogue.players["test"].get_meta("voice_style", "") != "deep":
 		push_error("Dialogue face anchor, speech mouth or bubble failed")
 		quit(5)
 		return
@@ -65,6 +66,12 @@ func _run():
 	if bad_dialogue.configure({"fps": 30, "ticks": 30, "dialogue_mode": "invalid", "dialogue": []}, [actor], [{"id": "test"}]):
 		push_error("Invalid speech mode accepted")
 		quit(16)
+		return
+	var bad_voice_dialogue = preload("res://dialogue.gd").new()
+	stage.add_child(bad_voice_dialogue)
+	if bad_voice_dialogue.configure({"fps": 30, "ticks": 30, "dialogue_mode": "bubbles", "dialogue": [{"actor": "test", "begin": 0, "end": 10, "text": "Hi", "voice": "robot"}]}, [actor], [{"id": "test"}]):
+		push_error("Unsupported dialogue voice style accepted")
+		quit(17)
 		return
 	var world: WorldEnvironment = style.add_lighting(stage)
 	if world.environment.background_mode != Environment.BG_SKY or world.environment.ambient_light_energy <= 0.0 or not stage.get_node("Sun").shadow_enabled:

@@ -1,5 +1,6 @@
 #include "core.hpp"
 #include "assets.hpp"
+#include "asset_import.hpp"
 #include "layout.hpp"
 #include "navigation.hpp"
 #include "stage.hpp"
@@ -15,15 +16,84 @@
 #include <godot_cpp/variant/string.hpp>
 #include <godot_cpp/variant/variant.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/godot.hpp>
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/vector3.hpp>
+#include <godot_cpp/variant/packed_byte_array.hpp>
+#include <godot_cpp/variant/packed_int32_array.hpp>
+#include <godot_cpp/variant/packed_vector3_array.hpp>
 #include <cmath>
+#include <filesystem>
+#include <initializer_list>
+#include <string>
 using namespace godot;
 class CineForgeBridge : public RefCounted {
  GDCLASS(CineForgeBridge, RefCounted)
+ static void check_keys(Dictionary value,std::initializer_list<const char*> allowed,const char* label){
+  Array keys=value.keys();
+  for(int i=0;i<keys.size();++i){
+   if(keys[i].get_type()!=Variant::STRING)throw std::invalid_argument(std::string(label)+" key");
+   String key=keys[i];bool known=false;
+   for(const char* name:allowed)if(key==String(name)){known=true;break;}
+   if(!known)throw std::invalid_argument(std::string("unknown ")+label+" field");
+  }
+ }
+ static std::string read_text(Dictionary value,const char* key,bool required=true){
+  if(!value.has(key)){if(required)throw std::invalid_argument(std::string("missing ")+key);return {};}
+  if(value[key].get_type()!=Variant::STRING)throw std::invalid_argument(std::string(key)+" must be a string");
+  String text=value[key];return std::string(text.utf8().get_data());
+ }
+ static cineforge::AssetProvenance read_provenance(Dictionary value){
+  check_keys(value,{"import_id","source_type","validation_hash","license","author","requires_anim_support","version"},"provenance");
+  cineforge::AssetProvenance p;
+  p.import_id=read_text(value,"import_id");
+  p.source_type=read_text(value,"source_type",false);
+  if(p.source_type.empty())p.source_type="local_path";
+  p.validation_hash=read_text(value,"validation_hash");
+  p.license=read_text(value,"license");p.author=read_text(value,"author");
+  if(value.has("requires_anim_support")){
+   if(value["requires_anim_support"].get_type()!=Variant::BOOL)throw std::invalid_argument("requires_anim_support must be a boolean");
+   p.requires_anim_support=bool(value["requires_anim_support"]);
+  }
+  if(value.has("version")){
+   Variant version=value["version"];
+   if(version.get_type()!=Variant::INT)throw std::invalid_argument("provenance version must be an integer");
+   int64_t n=version;if(n<0||n>std::numeric_limits<unsigned>::max())throw std::invalid_argument("provenance version out of range");
+   p.version=static_cast<unsigned>(n);
+  }
+  return p;
+ }
+ static cineforge::Vec3 read_recipe_vec(Variant value,const char* key){
+  if(value.get_type()!=Variant::ARRAY)throw std::invalid_argument(std::string(key)+" must be a three-number array");
+  Array a=value;if(a.size()!=3)throw std::invalid_argument(std::string(key)+" must have three numbers");
+  for(int i=0;i<3;++i)if(a[i].get_type()!=Variant::INT&&a[i].get_type()!=Variant::FLOAT)throw std::invalid_argument(std::string(key)+" must be numeric");
+  return {double(a[0]),double(a[1]),double(a[2])};
+ }
+ static cineforge::TextureReference read_texture(Dictionary value){
+  check_keys(value,{"path","provenance"},"texture");
+  if(!value.has("provenance")||value["provenance"].get_type()!=Variant::DICTIONARY)throw std::invalid_argument("texture provenance is required");
+  Dictionary provenance=value["provenance"];
+  return {read_text(value,"path"),read_provenance(provenance)};
+ }
+ static cineforge::MeshReference read_mesh(Dictionary value){
+  check_keys(value,{"path","provenance","attach","offset","scale","color"},"mesh");
+  if(!value.has("provenance")||value["provenance"].get_type()!=Variant::DICTIONARY)throw std::invalid_argument("mesh provenance is required");
+  Dictionary provenance=value["provenance"];
+  cineforge::MeshReference mesh;mesh.path=read_text(value,"path");mesh.provenance=read_provenance(provenance);
+  if(value.has("attach"))mesh.attach=read_text(value,"attach");
+  if(value.has("offset"))mesh.offset=read_recipe_vec(value["offset"],"mesh offset");
+  if(value.has("scale")){
+   Variant scale=value["scale"];if(scale.get_type()!=Variant::INT&&scale.get_type()!=Variant::FLOAT)throw std::invalid_argument("mesh scale must be numeric");
+   mesh.scale=double(scale);
+  }
+  if(value.has("color")){
+   auto c=read_recipe_vec(value["color"],"mesh color");mesh.color={c.x,c.y,c.z};
+  }
+  return mesh;
+ }
  static cineforge::WorldRecipe read_world(Dictionary recipe){
   cineforge::WorldRecipe r;
   auto name=[&](const char* key,std::string fallback){
@@ -50,7 +120,8 @@ protected:
  ClassDB::bind_method(D_METHOD("stage_geometry","recipe"), &CineForgeBridge::stage_geometry);
  ClassDB::bind_method(D_METHOD("layout_set","requests","seed","extent"), &CineForgeBridge::layout_set);
  ClassDB::bind_method(D_METHOD("prop_asset","kind","scale","color"), &CineForgeBridge::prop_asset);
- ClassDB::bind_method(D_METHOD("character_asset","recipe"), &CineForgeBridge::character_asset);
+  ClassDB::bind_method(D_METHOD("character_asset","recipe"), &CineForgeBridge::character_asset);
+  ClassDB::bind_method(D_METHOD("verify_character_imports","recipe"), &CineForgeBridge::verify_character_imports);
  ClassDB::bind_method(D_METHOD("role_contract","role"), &CineForgeBridge::role_contract);
  ClassDB::bind_method(D_METHOD("compile_scene","document"), &CineForgeBridge::compile_scene);
  ClassDB::bind_method(D_METHOD("encounter","separation","gap","seconds","fps"), &CineForgeBridge::encounter);
@@ -59,15 +130,7 @@ protected:
  ClassDB::bind_method(D_METHOD("walk","start","end","seconds","fps"), &CineForgeBridge::walk);
  }
  static cineforge::CharacterRecipe read_character_recipe(Dictionary recipe){
-  static const char* allowed[]={"skin","shirt","pants","hair","build","height","role","voice","accessories","asset_ref","asset_sha256"};
-  Array keys=recipe.keys();
-  for(int i=0;i<keys.size();++i){
-   if(keys[i].get_type()!=Variant::STRING)throw std::invalid_argument("character recipe key");
-   String key=keys[i];
-   bool known=false;
-   for(const char* name:allowed)if(key==String(name)){known=true;break;}
-   if(!known)throw std::invalid_argument("unknown character recipe field");
-  }
+   check_keys(recipe,{"skin","shirt","pants","hair","build","height","role","voice","accessories","asset_ref","asset_sha256","texture","mesh"},"character recipe");
   cineforge::CharacterRecipe r;
   auto color=[&](const char* key,cineforge::Color fallback){
    if(!recipe.has(key))return fallback;
@@ -107,8 +170,10 @@ protected:
     r.accessories.push_back(std::string(s.utf8().get_data()));
    }
   }
-  r.asset_ref=text("asset_ref","");r.asset_sha256=text("asset_sha256","");
-  return cineforge::normalize_character_recipe(std::move(r));
+   r.asset_ref=text("asset_ref","");r.asset_sha256=text("asset_sha256","");
+   if(recipe.has("texture")){if(recipe["texture"].get_type()!=Variant::DICTIONARY)throw std::invalid_argument("texture must be a dictionary");r.texture=read_texture(recipe["texture"]);}
+   if(recipe.has("mesh")){if(recipe["mesh"].get_type()!=Variant::DICTIONARY)throw std::invalid_argument("mesh must be a dictionary");r.mesh=read_mesh(recipe["mesh"]);}
+   return cineforge::normalize_character_recipe(std::move(r));
  }
 public:
  Dictionary role_contract(String role){
@@ -154,7 +219,7 @@ public:
  Array out;
  try{for(auto& p:cineforge::prop_asset(kind.utf8().get_data(),scale,{color.r,color.g,color.b})){Dictionary d;d["role"]=String(p.role.c_str());d["center"]=Vector3(p.geometry.center.x,p.geometry.center.y,p.geometry.center.z);d["size"]=Vector3(p.geometry.size.x,p.geometry.size.y,p.geometry.size.z);d["color"]=Color(p.color.r,p.color.g,p.color.b);out.append(d);}}catch(const std::invalid_argument&){}return out;
  }
- Array character_asset(Dictionary recipe){
+  Array character_asset(Dictionary recipe){
  Array out;
  try{
   for(auto& p:cineforge::character_asset(read_character_recipe(recipe))){
@@ -166,8 +231,40 @@ public:
    d["color"]=Color(p.color.r,p.color.g,p.color.b);
    out.append(d);
   }
- }catch(const std::invalid_argument&){out.clear();}return out;
- }
+  }catch(const std::invalid_argument&){out.clear();}return out;
+  }
+  Dictionary verify_character_imports(Dictionary recipe){
+   Dictionary out;out["ok"]=false;
+   try{
+    auto character=read_character_recipe(recipe);
+    Dictionary imports;imports["has_texture"]=false;imports["has_mesh"]=false;
+    if(character.texture){
+     const String root=ProjectSettings::get_singleton()->globalize_path("res://assets/characters");
+     auto texture=cineforge::verify_texture(*character.texture,std::filesystem::u8path(root.utf8().get_data()));
+     PackedByteArray bytes;bytes.resize(static_cast<int64_t>(texture.bytes.size()));
+     for(int64_t i=0;i<static_cast<int64_t>(texture.bytes.size());++i)bytes.set(i,texture.bytes[static_cast<std::size_t>(i)]);
+     Dictionary item;item["bytes"]=bytes;item["width"]=static_cast<int64_t>(texture.width);item["height"]=static_cast<int64_t>(texture.height);
+     item["import_id"]=String(texture.import_id.c_str());item["sha256"]=String(texture.sha256.c_str());
+     item["license"]=String(character.texture->provenance.license.c_str());item["author"]=String(character.texture->provenance.author.c_str());
+     imports["texture"]=item;imports["has_texture"]=true;
+    }
+    if(character.mesh){
+     const String root=ProjectSettings::get_singleton()->globalize_path("res://assets/characters");
+     auto mesh=cineforge::verify_mesh(*character.mesh,std::filesystem::u8path(root.utf8().get_data()),character.height);
+     PackedVector3Array vertices;vertices.resize(static_cast<int64_t>(mesh.vertices.size()));
+     for(int64_t i=0;i<static_cast<int64_t>(mesh.vertices.size());++i){const auto& v=mesh.vertices[static_cast<std::size_t>(i)];vertices.set(i,Vector3(v.x,v.y,v.z));}
+     PackedInt32Array indices;indices.resize(static_cast<int64_t>(mesh.indices.size()));
+     for(int64_t i=0;i<static_cast<int64_t>(mesh.indices.size());++i)indices.set(i,static_cast<int32_t>(mesh.indices[static_cast<std::size_t>(i)]));
+     Dictionary item;item["vertices"]=vertices;item["indices"]=indices;item["attach"]=String(mesh.attach.c_str());
+     item["offset"]=Vector3(mesh.offset.x,mesh.offset.y,mesh.offset.z);item["scale"]=mesh.scale;item["color"]=Color(mesh.color.r,mesh.color.g,mesh.color.b);
+     item["import_id"]=String(mesh.import_id.c_str());item["sha256"]=String(mesh.sha256.c_str());
+     item["license"]=String(character.mesh->provenance.license.c_str());item["author"]=String(character.mesh->provenance.author.c_str());
+     imports["mesh"]=item;imports["has_mesh"]=true;
+    }
+    out["ok"]=true;out["imports"]=imports;
+   }catch(const std::exception& e){out["error"]=String(e.what());}
+   return out;
+  }
  Array compile_scene(Dictionary doc){
  Array out;
  try {

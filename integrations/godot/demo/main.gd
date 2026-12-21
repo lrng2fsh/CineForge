@@ -9,9 +9,9 @@ var frames: Array
 var index := 0
 var dialogue = preload("res://dialogue.gd").new()
 var visuals = preload("res://visual_style.gd").new()
-func box(parent: Node3D, size: Vector3, center: Vector3, color: Color, surface: String = "solid") -> MeshInstance3D:
-	return visuals.box(parent, size, center, color, surface)
-func build_actor_visuals(actor: Node3D, blocks: Array, frames_list: Array, actor_index: int) -> Dictionary:
+func box(parent: Node3D, size: Vector3, center: Vector3, color: Color, surface: String = "solid", imported_texture: Texture2D = null) -> MeshInstance3D:
+	return visuals.box(parent, size, center, color, surface, imported_texture)
+func build_actor_visuals(actor: Node3D, blocks: Array, frames_list: Array, actor_index: int, imports: Dictionary = {}) -> Dictionary:
 	var base_roles := ["head", "torso", "left_arm", "right_arm", "left_leg", "right_leg", "hair"]
 	if blocks.size() < 7 or blocks.size() > 13:
 		return {}
@@ -30,6 +30,14 @@ func build_actor_visuals(actor: Node3D, blocks: Array, frames_list: Array, actor
 	var head_rig: Dictionary = {}
 	var skin_color := Color(0.65, 0.45, 0.32)
 	var accessories: Array = []
+	var imported_texture: Texture2D = null
+	if bool(imports.get("has_texture", false)):
+		var texture_data: Dictionary = imports.get("texture", {})
+		var image := Image.new()
+		var image_error: Error = image.load_png_from_buffer(texture_data.get("bytes", PackedByteArray()))
+		if image_error != OK or image.get_width() != int(texture_data.get("width", 0)) or image.get_height() != int(texture_data.get("height", 0)):
+			return {}
+		imported_texture = ImageTexture.create_from_image(image)
 	for i in blocks.size():
 		var b: Dictionary = blocks[i]
 		var color: Color = b["color"]
@@ -53,8 +61,14 @@ func build_actor_visuals(actor: Node3D, blocks: Array, frames_list: Array, actor
 			var hair_mesh := box(head_pivot, size, center - head_pivot.position, color, "wood")
 			hair_mesh.set_meta("character_role", role)
 		elif role == "torso":
-			var torso_mesh := box(actor, size, center, color, "cloth")
+			# A verified user texture replaces the procedural torso surface only.
+			var torso_mesh := box(actor, size, center, Color.WHITE if imported_texture != null else color, "cloth", imported_texture)
 			torso_mesh.set_meta("character_role", role)
+			if imported_texture != null:
+				torso_mesh.set_meta("asset_import_id", str(imports.texture.get("import_id", "")))
+				torso_mesh.set_meta("asset_sha256", str(imports.texture.get("sha256", "")))
+				torso_mesh.set_meta("asset_license", str(imports.texture.get("license", "")))
+				torso_mesh.set_meta("asset_author", str(imports.texture.get("author", "")))
 		elif role in ["left_arm", "right_arm", "left_leg", "right_leg"]:
 			var pivot := Node3D.new()
 			actor.add_child(pivot)
@@ -102,6 +116,55 @@ func build_actor_visuals(actor: Node3D, blocks: Array, frames_list: Array, actor
 				return {}
 		else:
 			return {}
+	if bool(imports.get("has_mesh", false)):
+		var mesh_data: Dictionary = imports.get("mesh", {})
+		var vertices: PackedVector3Array = mesh_data.get("vertices", PackedVector3Array())
+		var indices: PackedInt32Array = mesh_data.get("indices", PackedInt32Array())
+		if vertices.is_empty() or vertices.size() > 4096 or indices.is_empty() or indices.size() % 3 != 0 or indices.size() > 8192 * 3:
+			return {}
+		var scale := float(mesh_data.get("scale", 1.0))
+		if not is_finite(scale) or scale < 0.05 or scale > 5.0:
+			return {}
+		for vertex in vertices:
+			if not is_finite(vertex.x) or not is_finite(vertex.y) or not is_finite(vertex.z):
+				return {}
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for vertex_index in indices:
+			if vertex_index < 0 or vertex_index >= vertices.size():
+				return {}
+			surface.add_vertex(vertices[vertex_index] * scale)
+		surface.generate_normals()
+		var imported_mesh := surface.commit()
+		if imported_mesh == null:
+			return {}
+		var mesh_node := MeshInstance3D.new()
+		mesh_node.name = "ImportedCharacterMesh"
+		mesh_node.mesh = imported_mesh
+		var mesh_material := StandardMaterial3D.new()
+		mesh_material.albedo_color = mesh_data.get("color", Color(0.78, 0.78, 0.80))
+		mesh_material.roughness = 1.0
+		# OBJ winding is user-authored and may face either direction.
+		mesh_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mesh_node.material_override = mesh_material
+		var attach := str(mesh_data.get("attach", ""))
+		if attach == "head":
+			if head_pivot == null:
+				return {}
+			head_pivot.add_child(mesh_node)
+			mesh_node.position = mesh_data.get("offset", Vector3.ZERO) - head_pivot.position
+		elif attach == "torso":
+			actor.add_child(mesh_node)
+			mesh_node.position = mesh_data.get("offset", Vector3.ZERO)
+		else:
+			return {}
+		mesh_node.set_meta("character_role", "imported_mesh")
+		mesh_node.set_meta("attach", attach)
+		mesh_node.set_meta("asset_import_id", str(mesh_data.get("import_id", "")))
+		mesh_node.set_meta("asset_sha256", str(mesh_data.get("sha256", "")))
+		mesh_node.set_meta("asset_license", str(mesh_data.get("license", "")))
+		mesh_node.set_meta("asset_author", str(mesh_data.get("author", "")))
+		accessories.append({"role": "imported_mesh", "attach": attach, "node": mesh_node})
 	if head_pivot != null:
 		var face = visuals.add_face(head_pivot, head_rig)
 		actor.set_meta("head_pivot", head_pivot)
@@ -162,6 +225,13 @@ func _ready():
 			frames.clear()
 			get_tree().quit(7)
 			return
+		var import_result: Dictionary = bridge.verify_character_imports(recipe)
+		if not bool(import_result.get("ok", false)):
+			push_error("Character import rejected for actor " + actor_id + ": " + str(import_result.get("error", "verification failed")))
+			frames.clear()
+			get_tree().quit(7)
+			return
+		var imports: Dictionary = import_result.get("imports", {})
 		var contract: Dictionary = bridge.role_contract(str(recipe.get("role", "hero")))
 		if contract.is_empty():
 			push_error("Invalid character role for actor: " + actor_id)
@@ -172,7 +242,7 @@ func _ready():
 		add_child(actor)
 		actor.set_meta("role", str(recipe.get("role", "hero")))
 		actor.set_meta("role_contract", contract)
-		var built: Dictionary = build_actor_visuals(actor, blocks, frames, j)
+		var built: Dictionary = build_actor_visuals(actor, blocks, frames, j, imports)
 		if built.is_empty():
 			push_error("Invalid character geometry for actor: " + actor_id)
 			actor.queue_free()

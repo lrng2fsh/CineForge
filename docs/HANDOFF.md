@@ -1,30 +1,32 @@
 # CineForge — Codex development handoff
 
-**Snapshot date:** 2026-12-19  
+**Snapshot date:** 2026-12-21
+
 **Repository:** https://github.com/lrng2fsh/CineForge  
 **Development branch:** `feature/asset-factory`  
-**Last verified baseline:** P0 complete (2026-12-19) on top of `f42cf11` (World Factory V2); see `docs/EXPERIMENTS.md` for measured evidence and remaining limits.  
-**Current task:** implement [Animation V3](ANIMATION_V3.md) slices A–D in order, validating each slice before advancing.  
+**Last verified baseline:** P2 Character Factory V3 locally verified as a prototype on `feature/asset-factory`; P0 and P1 remain complete. See `docs/EXPERIMENTS.md` for measured evidence and remaining limits.
+
+**Current task:** begin P3 scene/world continuity and action expansion after P2 verification. P2 does not claim external speech-provider execution, end-to-end audio mux, automatic 2D-to-3D conversion or production readiness.
 **Suggested Codex setting:** GPT-6.2 Sol / Medium; use narrower/lower-cost models for well-bounded tasks, escalate for difficult native/renderer issues. The user wants autonomous development, not repeated permission requests or manual pulls/renders for each safe iteration.
 
 ## 1. Product intent
 Create an autonomous local cinematic studio that turns text into original procedural animated films. Start with voxel adventures (not a recreation of a particular game's assets); transition to low-poly and eventually 3D cartoons. The user should be able to describe a story, specify characters (eventually reference images and user-owned assets), duration, language and style, and receive an editable story/scene plus MP4. No generative video model. An LLM is optional for planning/translation, not required for deterministic animation or rendering.
 
-The user's Windows machine has approximately 6 GB VRAM and Godot under `C:\work\dev\tools`. They have previously cloned the repository and rendered the original 4-second 720p/30-fps demo successfully. The improved forest demo was visually reviewed; newer combat and multi-location clips have not yet been graphically verified. Preserve that working baseline.
+The user's Windows machine has approximately 6 GB VRAM and Godot under `C:\work\dev\tools`. The original demo, Animation V3 fixtures and P2 character/import fixtures have local graphical evidence; see `docs/EXPERIMENTS.md`. Preserve the working 720p/30-fps baseline and avoid performance claims without measurements.
 
 ## 2. Implemented versus incomplete
 | Area | Present | Limits / next work |
 |---|---|---|
 | C++20 core | Fixed-tick MovieIR, capability registry, validation, pose and motion compiler | Small action vocabulary, navigation and movement constraints; no generic physical simulation |
-| Windows integration | Separate MSVC Debug/Release native builds, Godot 4.3 adapter, render-only path, AVI and optional FFmpeg MP4 | Need verify latest graphical Windows output, stale DLL/cache prevention, resumability and measured performance |
+| Windows integration | Separate MSVC Debug/Release native builds, Godot 4.3 adapter, render-only path, AVI and optional FFmpeg MP4; P2 import fixture visually verified | Stale DLL/cache prevention, resumability and measured performance remain open |
 | Text director | Restricted English grammar and optional Chat Completions-compatible translator | Max 5 actors, 128 clauses, 2–300 sec, sequential beats and centralized movement; no unrestricted story generation; live external endpoint not verified |
-| Characters | Original procedural block body, colors/build/hair, basic face, wave, walk, facing and zombie shamble | No expressive full rig, IK, run/jump/fall, death/recovery, gaze, meaningful facial motion or image-to-character workflow |
+| Characters | Original procedural block body, colors/build/hair/accessories, named recipes, role contracts, expressive face, motion and gaze; authorized bounded PNG texture/restricted OBJ imports with provenance/hash checks | No skinned/articulated mesh import, IK, automatic 2D-to-3D conversion or broad asset-format support |
 | Combat | Draw original sword, strike, authored block/dodge exchanges, recoil, wide shot, equipment continuity | Non-graphic authored outcomes, not collision/health simulation; dodge is a visual offset; no weapon alternatives or synchronized audio |
 | Worlds | Forest/village/mountain/river/interior, named stable seed, day/dawn/dusk/night, outdoor fog, static torch/water | No continuous solar/weather simulation, physics water, particles, full terrain traversal/interior enclosure or dynamic revisit state |
 | Objects | Pickup/drop/exchange and attachment prototypes | Object interactions and continuity not fully integrated into natural-language planning; validate through native and rendered tests |
 | Camera | Establishing/dialogue/reaction/wide shots, explicit shots, prop-based obstruction scoring | Need shot repair, robust framing/occlusion, composition-aware transitions, action coverage and mesh-aware validation |
 | Story | Ordered scene JSON, same-location positions, explicit yaw/equipment/appearances, named reproducible worlds | PowerShell continuity duplicates separate native compiler; scene changes respawn actors; full narrative state and arbitrary cast not supported |
-| Dialogue and speech | Bubbles, optional audio, amplitude-driven mouth, translation fields, Piper/OpenAI preprocessing script | Speech provider and end-to-end mux not verified, no robust phoneme lip-sync or automatic multilingual translation; Hmong should be validated, not assumed |
+| Dialogue and speech | Bubbles, optional audio, amplitude-driven mouth, translation fields, character voice-style handoff/provider route resolution, Piper/OpenAI preprocessing script | Real speech-provider execution and end-to-end mux not verified, no robust phoneme lip-sync or automatic multilingual translation; Hmong should be validated, not assumed |
 | Output | Multi-scene render script, per-clip MP4, concat and silent-cache prototype | No automatic duration/stream integrity checks, dependency-complete cache key, worker isolation, checkpoints or guaranteed audio stream normalization |
 | Art direction | Existing original voxel aesthetic | No implemented low-poly/cartoon provider; refactor shared semantic rig first; only ingest owned/licensed assets |
 
@@ -32,6 +34,7 @@ The user's Windows machine has approximately 6 GB VRAM and Godot under `C:\work\
 - P0 (2026-12-19): all 16 native tests are registered in `CMakeLists.txt` and passed via `ctest -C Release` (16/16, 0.24 s) on Windows/MSVC. `navigation_tests` uses explicit returns so Release assertions are not stripped. Duplicate `world.yml` was removed after CI CTest consolidation.
 - P0 local adapter/renders (Windows, Godot 4.3, GTX 1060/Compatibility): headless `visual_smoke.gd`, default demo, navigation, combat and all six world-story scenes exit 0. Graphical legacy demo (121 frames, 1280×720, 30 fps, 4.033 s), combat example (450 frames, 15.000 s) and six-scene world story (720 frames, 24.000 s video) all decoded with exit 0; AVI/MP4 streams and sampled frames reviewed. `movie.json` hash restored. `main.gd` now forces 1280×720 in `_ready` so RDP/small desktops cannot clamp movie output; do not re-add the abandoned frame-0-in-`_ready` change, which drops one frame per clip.
 - CI on `f42cf11`: C++ CI (Linux/macOS/Windows-2022), Procedural world tests and Godot adapter (Linux + Windows Release and Debug) all completed successfully.
+- P2 local evidence (2026-12-21): 21 Release CTest targets pass, offline fake-provider voice-routing tests pass, Godot character/visual smokes pass, and the authorized PNG/OBJ import fixture renders to a probed/decoded 360-frame 720p/30 MP4 with visible texture and mesh. `movie.json` hash remained `57235A0E...9A85`. Details and exact limits are in `docs/CHARACTER_FACTORY_V3.md` and `docs/EXPERIMENTS.md`.
 - Still pending/not passed: cold build benchmarking, peak VRAM measurements, external Chat Completions/LLM and speech provider behavior, end-to-end speech/audio mux verification, and production reliability work in P3/P5/P7. Do not report them as passed.
 
 ## 4. Local start (Windows PowerShell)
@@ -102,10 +105,10 @@ ffmpeg -y -i build/story/movie.mp4 -vf "fps=1,scale=640:-1" build/review/frame-%
 ```
 Verify output duration/frame count, resolution, streams and successful decoding; watch playback and inspect sampled frames. At 24 seconds and 30 fps the plan expects 720 frames; if encoded duration differs, inspect clip and concat timing before claiming success. Time build/plan/render/encode separately and record actual hardware/VRAM and renderer settings. Do not upload artifacts to public GitHub by default. If visual inspection isn't possible, say so.
 
-## 5. Completed P0 and next assignment (Animation V3)
-1. P0 is complete: 16 CTest targets registered and green in Release; headless smoke for default/navigation/combat/world passed; legacy demo, combat and six-scene world-story rendered to `build/p0/` with stream/frame/duration/decode validation and sampled-frame review; blockers fixed (720p window enforcement, navigation Release checks, reverted frame-dropping `main.gd` edit); evidence recorded in `docs/EXPERIMENTS.md`. Preserve the untracked local `zombie-story.json` user file.
-2. Proceed to [Animation V3](ANIMATION_V3.md), in its ordered slices A–D. Keep each slice small, add independent native tests (invalid inputs, determinism, exact ticks, channel conflicts, reset), update CMake test registration/CI as needed, run adapter headless and graphical checks, and record results and limitations in `docs/EXPERIMENTS.md`, capability/grammar docs and `docs/ROADMAP.md`.
-3. Do not move to P2 until Animation V3 completion evidence is met or an explicit blocker is recorded. Use [QUALITY_GATES.md](QUALITY_GATES.md), then [ROADMAP.md](ROADMAP.md). No hardcoded demo-only workflow.
+## 5. Completed milestones and next assignment (P3)
+1. P0 and P1 are complete with their validation evidence recorded in `docs/EXPERIMENTS.md`.
+2. P2 is locally verified as a prototype: named procedural recipes, dynamic role contracts, authorized bounded PNG/restricted OBJ import with provenance/hash enforcement, and voice metadata handoff/provider voice resolution. The 21-target native CTest suite, Godot smokes, offline fake-provider tests and graphical import fixture pass. External provider execution, full audio mux and 2D-to-3D conversion remain explicitly unverified/out of scope.
+3. Proceed to P3 in [ROADMAP.md](ROADMAP.md): unify scene/world continuity and action expansion, keeping work small and reusable. Use [QUALITY_GATES.md](QUALITY_GATES.md); add focused tests, adapter checks and graphical evidence, and update `docs/EXPERIMENTS.md`, capability/grammar docs and roadmap status. No hardcoded demo-only workflow.
 
 ## 6. Known engineering risks
 - Godot-cpp 4.3 MSVC CRT configuration must remain consistent; do not switch generator/VS version casually.

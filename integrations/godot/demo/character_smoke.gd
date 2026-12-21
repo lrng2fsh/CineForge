@@ -129,6 +129,55 @@ func _run():
 	var builder = preload("res://main.gd").new()
 	var stage := Node3D.new()
 	root.add_child(stage)
+	# Local PNG/OBJ fixtures exercise the complete authorized-root bridge path.
+	var import_recipe := {
+		"texture": {
+			"path": "factory-smoke/texture.png",
+			"provenance": {"import_id": "smoke_texture", "source_type": "local_path",
+				"validation_hash": "e42ede39f72a3a6d48b639b54d8b7e7a6d3e0c8c0dc4f431a3492053a6ade143",
+				"license": "CC0-1.0", "author": "CineForge tests"}
+		},
+		"mesh": {
+			"path": "factory-smoke/badge.obj",
+			"provenance": {"import_id": "smoke_mesh", "source_type": "local_path",
+			"validation_hash": "89d9a1e96486dbe4444cdd34402a19570d76836aa3f5e136aae2c6e95848ddca",
+				"license": "CC0-1.0", "author": "CineForge tests"},
+			"attach": "torso", "offset": [0.0, 1.0, 0.24], "scale": 1.0,
+			"color": [1.0, 0.05, 0.85]
+		}
+	}
+	var import_result: Dictionary = bridge.verify_character_imports(import_recipe)
+	if not bool(import_result.get("ok", false)):
+		_fail(15, "Authorized local PNG/OBJ imports were rejected: " + str(import_result.get("error", "unknown error")))
+		return
+	var imported: Dictionary = import_result.get("imports", {})
+	var texture_data: Dictionary = imported.get("texture", {})
+	var mesh_data: Dictionary = imported.get("mesh", {})
+	if not bool(imported.get("has_texture", false)) or not bool(imported.get("has_mesh", false)) \
+		or int(texture_data.get("width", 0)) != 16 or int(texture_data.get("height", 0)) != 16 \
+		or str(texture_data.get("import_id", "")) != "smoke_texture" \
+		or (mesh_data.get("indices", PackedInt32Array()) as PackedInt32Array).size() != 6 \
+		or str(mesh_data.get("import_id", "")) != "smoke_mesh":
+		_fail(15, "Verified import payload is incomplete or changed")
+		return
+	var rejected_imports := []
+	var wrong_hash: Dictionary = import_recipe.duplicate(true)
+	wrong_hash.texture.provenance.validation_hash = "0000000000000000000000000000000000000000000000000000000000000000"
+	rejected_imports.append(wrong_hash)
+	var traversal: Dictionary = import_recipe.duplicate(true)
+	traversal.texture.path = "../texture.png"
+	rejected_imports.append(traversal)
+	var wrong_format: Dictionary = import_recipe.duplicate(true)
+	wrong_format.mesh.path = "factory-smoke/badge.gltf"
+	rejected_imports.append(wrong_format)
+	var unknown_nested: Dictionary = import_recipe.duplicate(true)
+	unknown_nested.texture.unreviewed = true
+	rejected_imports.append(unknown_nested)
+	for i in rejected_imports.size():
+		var rejected: Dictionary = bridge.verify_character_imports(rejected_imports[i])
+		if bool(rejected.get("ok", false)):
+			_fail(16, "Invalid local asset import was accepted at case " + str(i))
+			return
 	var actor := Node3D.new()
 	stage.add_child(actor)
 	actor.set_meta("role", "guardian")
@@ -137,6 +186,42 @@ func _run():
 	if built.is_empty():
 		builder.free()
 		_fail(7, "Character builder rejected a valid recipe")
+		return
+	var imported_actor := Node3D.new()
+	stage.add_child(imported_actor)
+	var imported_blocks: Array = bridge.character_asset(import_recipe)
+	var imported_built: Dictionary = builder.build_actor_visuals(imported_actor, imported_blocks, [], 0, imported)
+	if imported_built.is_empty():
+		builder.free()
+		_fail(17, "Renderer rejected verified PNG/OBJ import data")
+		return
+	var torso_texture_found := false
+	for child in imported_actor.get_children():
+		if child is MeshInstance3D and str(child.get_meta("character_role", "")) == "torso":
+			torso_texture_found = child.material_override is StandardMaterial3D \
+				and child.material_override.albedo_texture is Texture2D \
+				and str(child.get_meta("asset_import_id", "")) == "smoke_texture" \
+				and str(child.get_meta("asset_sha256", "")) == str(texture_data.get("sha256", "")) \
+				and str(child.get_meta("asset_license", "")) == "CC0-1.0" \
+				and str(child.get_meta("asset_author", "")) == "CineForge tests"
+	var imported_nodes: Array = imported_built.get("accessories", [])
+	var imported_mesh_found := false
+	for item in imported_nodes:
+		if str(item.get("role", "")) == "imported_mesh":
+			var imported_node: MeshInstance3D = item.get("node")
+			var mesh_arrays: Array = imported_node.mesh.surface_get_arrays(0) if imported_node.mesh != null else []
+			var mesh_vertices: PackedVector3Array = mesh_arrays[Mesh.ARRAY_VERTEX] if mesh_arrays.size() > Mesh.ARRAY_VERTEX else PackedVector3Array()
+			imported_mesh_found = imported_node.get_parent() == imported_actor \
+				and imported_node.mesh != null and imported_node.mesh.get_surface_count() == 1 \
+				and mesh_vertices.size() == 6 and imported_node.visible \
+				and imported_node.position.is_equal_approx(Vector3(0.0, 1.0, 0.24)) \
+				and str(imported_node.get_meta("asset_import_id", "")) == "smoke_mesh" \
+				and str(imported_node.get_meta("asset_sha256", "")) == str(mesh_data.get("sha256", "")) \
+				and str(imported_node.get_meta("asset_license", "")) == "CC0-1.0" \
+				and str(imported_node.get_meta("asset_author", "")) == "CineForge tests"
+	if not torso_texture_found or not imported_mesh_found:
+		builder.free()
+		_fail(17, "Verified import was not applied with provenance to the torso and declared pivot")
 		return
 	var head_pivot: Node3D = built["head_pivot"]
 	if head_pivot == null:

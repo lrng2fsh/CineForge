@@ -37,14 +37,19 @@ func pattern(surface: String) -> Image:
 			img.set_pixel(x, y, Color(shade, shade, shade))
 	return img
 
-func material(color: Color, surface: String = "solid") -> StandardMaterial3D:
+func material(color: Color, surface: String = "solid", imported_texture: Texture2D = null) -> StandardMaterial3D:
 	var key := surface + ":" + str(color)
+	if imported_texture != null:
+		key += ":imported:" + str(imported_texture.get_instance_id())
 	if materials.has(key):
 		return materials[key]
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
 	mat.roughness = 1.0
-	if surface == "flame":
+	if imported_texture != null:
+		mat.albedo_texture = imported_texture
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	elif surface == "flame":
 		mat.emission_enabled = true
 		mat.emission = color
 		mat.emission_energy_multiplier = 1.0
@@ -58,12 +63,12 @@ func material(color: Color, surface: String = "solid") -> StandardMaterial3D:
 	materials[key] = mat
 	return mat
 
-func box(parent: Node3D, size: Vector3, center: Vector3, color: Color, surface: String = "solid") -> MeshInstance3D:
+func box(parent: Node3D, size: Vector3, center: Vector3, color: Color, surface: String = "solid", imported_texture: Texture2D = null) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = size
 	instance.mesh = mesh
-	instance.material_override = material(color, surface)
+	instance.material_override = material(color, surface, imported_texture)
 	parent.add_child(instance)
 	instance.position = center
 	return instance

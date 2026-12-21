@@ -1,4 +1,4 @@
-﻿# Architecture (current at World Factory V2)
+﻿# Architecture (current at Character Factory V3 / P2)
 
 CineForge is a C++20 procedural animation and cinematic rendering engine, not a video diffusion model. The current pipeline runs end to end from a constrained English script to a versioned scene plan, then through Godot and FFmpeg.
 
@@ -22,13 +22,13 @@ User intent / constrained English
 |---|---|---|
 | Native core / canonical motion | engine/core.*, animation.hpp, movie_ir.hpp, choreography.hpp | Renderer-neutral geometry, semantic pose channels/clips/layers and deterministic sampling |
 | Capability and text planning | engine/capabilities.hpp, text_director.*, director.hpp | Action expansion, restricted English grammar, dialogue-based shots |
-| Asset and world generation | engine/assets.hpp, world.hpp, stage.hpp, layout.hpp | Procedural character recipes/registry/accessories and native/adapter-enforced role contracts, seeded stage recipes and obstacles, layout prototypes |
+| Asset and world generation | engine/assets.hpp, engine/asset_import.hpp, engine/sha256.hpp, world.hpp, stage.hpp, layout.hpp | Procedural character recipes/registry/accessories and role contracts; authorized bounded PNG/OBJ imports with provenance and SHA-256 verification; seeded stage recipes and obstacles |
 | Spatial / object / camera | engine/navigation.hpp, objects.hpp, shots.hpp, composition.hpp | Route validation, interactions, shot evaluation |
 | Multi-scene state | engine/story.hpp, text_director.cpp, scripts/render-story.ps1 | Native continuity prototype and currently used planner/PowerShell state resolution |
 | Native CLI | applications/main.cpp, CMakeLists.txt | No-arg motion demo and `plan` command; not itself a movie encoder |
 | Godot native bridge | integrations/godot/extension.cpp, CMakeLists.txt | Typed data conversion, scene compilation, geometry and timeline export via GDExtension |
 | Renderer | integrations/godot/demo/main.gd, combat_rig.gd, dialogue.gd, visual_style.gd | Procedural mesh/materials, actor pose playback, world, camera, lighting, audio/bubbles |
-| Tooling | scripts/build-windows.ps1, render-windows.ps1, render-story.ps1, generate-windows.ps1, synthesize-dialogue.py | Incremental builds, single/multi-clip rendering, optional LLM translation and speech preprocessing |
+| Tooling | scripts/build-windows.ps1, render-windows.ps1, render-story.ps1, generate-windows.ps1, synthesize-dialogue.py | Incremental builds, single/multi-clip rendering, optional LLM translation and speech preprocessing with character-style/provider voice resolution |
 
 The adapter pins godot-cpp 4.3 stable; MSVC build configuration is isolated to avoid CRT/iterator-debug mismatch. The current Compatibility renderer and 720p/30 fps baseline target a modest GPU. Do not change the pin or renderer without a documented, validated compatibility/performance reason.
 
@@ -38,6 +38,7 @@ The adapter pins godot-cpp 4.3 stable; MSVC build configuration is isolated to a
 - Data-driven styles must share a semantic/rig contract. Today the voxel rig is hard-coded primitive geometry; introduce canonical roles, joint/attachment contracts and style providers incrementally rather than rewriting the core for cartoons.
 - The current multi-scene runner duplicates some continuity logic from the separate native story compiler. This is technical debt, not a desirable architecture. Migrate to one validated ownership path with compatibility tests.
 - The optional translator is a Chat Completions-compatible endpoint returning restricted English clauses; no mandatory LLM. It is not a fully validated long-form story generator. Speech tools are separate and opt-in.
+- Character imports are local-only and limited to verified PNG textures and restricted static OBJ geometry. The declared license/provenance is required metadata, not an automatic legal determination. Actual external speech-provider execution and end-to-end audio mux remain outside the P2 verification.
 
 See [HANDOFF.md](HANDOFF.md) for verification status and known gaps; [ROADMAP.md](ROADMAP.md) for the future architecture.
 

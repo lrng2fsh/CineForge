@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstddef>
 #include <map>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -14,14 +15,35 @@
 namespace cineforge {
 struct Color { double r,g,b; };
 struct AssetPart { std::string role; Block geometry; Color color; std::string attach="actor"; };
+struct AssetProvenance {
+ std::string import_id;
+ std::string source_type="local_path";
+ std::string validation_hash;
+ std::string license;
+ std::string author;
+ bool requires_anim_support=false;
+ unsigned version=1;
+};
+struct TextureReference { std::string path; AssetProvenance provenance; };
+struct MeshReference {
+ std::string path;
+ AssetProvenance provenance;
+ std::string attach="torso";
+ Vec3 offset{0,0,0};
+ double scale=1.0;
+ Color color{0.78,0.78,0.80};
+};
 struct CharacterRecipe {
  double height=1.8,build=1;
  Color skin{0.65,0.45,0.32},shirt{0.2,0.4,0.8},pants{0.2,0.2,0.25},hair{0.15,0.1,0.06};
  std::string role="hero";
  std::string voice="neutral";
  std::vector<std::string> accessories;
- // Imported character assets are not supported yet. These fields exist so
- // unsafe or unsupported references are rejected explicitly instead of ignored.
+ // Verified local imports. Structural validation happens here; file/hash
+ // verification lives in asset_import.hpp and must run before rendering.
+ std::optional<TextureReference> texture;
+ std::optional<MeshReference> mesh;
+ // Legacy flat fields exist only to reject unsupported references explicitly.
  std::string asset_ref;
  std::string asset_sha256;
 };
@@ -137,6 +159,46 @@ inline void validate_local_asset_reference(std::string_view path,std::string_vie
  if(!is_safe_local_asset_path(path))throw std::invalid_argument("unsafe local asset reference path");
  if(!valid_sha256_hex(sha256))throw std::invalid_argument("asset reference requires a 64-character SHA-256 digest");
 }
+inline bool valid_provenance_text(std::string_view text){
+ if(text.empty()||text.size()>96||text.front()==' '||text.back()==' ')return false;
+ for(unsigned char c:text)if(c<0x20||c>0x7e)return false;
+ return true;
+}
+inline bool path_has_extension(std::string_view path,std::string_view extension){
+ if(path.size()<=extension.size())return false;
+ auto tail=path.substr(path.size()-extension.size());
+ for(std::size_t i=0;i<extension.size();++i){
+  unsigned char a=static_cast<unsigned char>(tail[i]),b=static_cast<unsigned char>(extension[i]);
+  if(a>='A'&&a<='Z')a=static_cast<unsigned char>(a-'A'+'a');
+  if(b>='A'&&b<='Z')b=static_cast<unsigned char>(b-'A'+'a');
+  if(a!=b)return false;
+ }
+ return true;
+}
+inline void validate_asset_provenance(const AssetProvenance& p,std::string_view kind,std::string_view path){
+ if(!valid_identifier(p.import_id))throw std::invalid_argument(std::string("invalid ")+std::string(kind)+" import_id");
+ if(p.source_type!="local_path")throw std::invalid_argument(std::string(kind)+" source_type must be local_path; external or network assets are not supported");
+ if(!valid_sha256_hex(p.validation_hash))throw std::invalid_argument(std::string(kind)+" requires a 64-character SHA-256 validation_hash");
+ if(!valid_provenance_text(p.license))throw std::invalid_argument(std::string(kind)+" requires a bounded non-empty license record");
+ if(!valid_provenance_text(p.author))throw std::invalid_argument(std::string(kind)+" requires a bounded non-empty author record");
+ if(p.requires_anim_support)throw std::invalid_argument(std::string(kind)+" requires animation support, which is not implemented");
+ if(p.version!=1)throw std::invalid_argument(std::string(kind)+" version must be 1");
+ validate_local_asset_reference(path,p.validation_hash);
+}
+inline void validate_texture_reference(const TextureReference& t){
+ validate_asset_provenance(t.provenance,"texture",t.path);
+ if(!path_has_extension(t.path,".png"))throw std::invalid_argument("texture path must end with .png");
+}
+inline void validate_mesh_reference(const MeshReference& m,double height){
+ validate_asset_provenance(m.provenance,"mesh",m.path);
+ if(!path_has_extension(m.path,".obj"))throw std::invalid_argument("mesh path must end with .obj; other mesh formats are not supported");
+ if(m.attach!="head"&&m.attach!="torso")throw std::invalid_argument("mesh attach must be head or torso");
+ if(!std::isfinite(m.scale)||m.scale<0.05||m.scale>5.0)throw std::invalid_argument("mesh scale must be 0.05-5.0");
+ if(!std::isfinite(m.offset.x)||!std::isfinite(m.offset.y)||!std::isfinite(m.offset.z))throw std::invalid_argument("mesh offset must be finite");
+ if(std::abs(m.offset.x)>height*0.75||m.offset.y<-height*0.1||m.offset.y>height*1.3||std::abs(m.offset.z)>height*0.75)
+  throw std::invalid_argument("mesh offset out of character bounds");
+ if(!valid_color(m.color))throw std::invalid_argument("invalid mesh color");
+}
 inline void validate_character_recipe(const CharacterRecipe& r){
  if(!std::isfinite(r.height)||r.height<0.5||r.height>3.0)throw std::invalid_argument("character height must be 0.5-3.0");
  if(!std::isfinite(r.build)||r.build<0.7||r.build>1.3)throw std::invalid_argument("character build must be 0.7-1.3");
@@ -149,9 +211,12 @@ inline void validate_character_recipe(const CharacterRecipe& r){
  (void)normalized_accessories(r.accessories);
  if(!r.asset_ref.empty()||!r.asset_sha256.empty()){
   if(r.asset_ref.empty())throw std::invalid_argument("asset digest requires an asset reference");
-  validate_local_asset_reference(r.asset_ref,r.asset_sha256);
-  throw std::invalid_argument("imported character assets are not supported: "+r.asset_ref);
+  throw std::invalid_argument("asset_ref/asset_sha256 are deprecated; use texture or mesh with local_path provenance");
  }
+ if(r.texture)validate_texture_reference(*r.texture);
+ if(r.mesh)validate_mesh_reference(*r.mesh,r.height);
+ if(r.texture&&r.mesh&&r.texture->provenance.import_id==r.mesh->provenance.import_id)
+  throw std::invalid_argument("texture and mesh import_id must differ");
 }
 inline CharacterRecipe normalize_character_recipe(CharacterRecipe r){
  validate_character_recipe(r);
