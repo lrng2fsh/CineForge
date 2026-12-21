@@ -3,3 +3,18 @@ build/
 *.avi
 *.mp4
 /integrations/godot/demo/bin/
+# Out-of-source CMake build trees and stray root-level CMake output
+/build*/
+/CMakeCache.txt
+/CMakeFiles/
+/Testing/
+/CTestTestfile.cmake
+/cmake_install.cmake
+/CineForge.sln
+/*.vcxproj
+/*.vcxproj.filters
+/*.dir/
+/x64/
+# Local scratch files intentionally kept out of version control
+/Modelfile
+/zombie-story.json

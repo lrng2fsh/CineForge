@@ -1,204 +1,73 @@
 # Character Factory V3
 
-**Status: Planned (2026-12-20)**. A reusable character definition system enabling distinct, parameterized character recipes with role-based joint/attachment contracts and safe asset import paths. Introduces explicit dependency tracking for geometry/texture/mesh sources without automatic 2D→3D conversion before testing.
+**Status: in progress (2026-12-20).** This milestone extends the existing procedural `CharacterRecipe` (height, build, skin/shirt/pants/hair colors) into reusable, validated character definitions with role/joint contracts, procedural outfit/accessory variation, stable IDs and explicit provenance rules for future imported assets. It does not add automatic 2D-to-3D conversion or perform unattended downloads.
 
----
+## Goals and non-goals
 
-*Specification source: docs/CHARACTER_FACTORY_V3.md | Branch: feature/asset-factory | Commit: pending*
+In scope for the first increment:
+- Named character recipes keyed by stable actor IDs, with deterministic validation and registry behavior.
+- Procedural variation: body proportion, outfit/hair/skin colors, supported accessories and role-driven defaults.
+- Role-based joint and attachment contracts checked against the concrete voxel rig limits (head yaw +/-1.1 rad, head pitch +/-0.6 rad, head roll +/-0.5 rad, torso limits and named hand sockets).
+- Safe local-reference validation and explicit rejection of unsupported or external asset references; imported meshes/textures remain deferred until a provenance-aware loader is implemented and tested.
+- Voice-pattern metadata stored for future speech integration; no synthesis provider is required or claimed here.
+- Backward-compatible story JSON: existing `appearances` entries, colors, build and default behavior remain valid.
 
-## Overview
+Out of scope for this increment:
+- Automatic 2D/image-to-3D generation, arbitrary texture/mesh loading, network fetching, cloud asset storage, skinned/articulated mesh rigs, IK or voice synthesis.
 
-Character Factory V3 defines a **recipe-based character system** where each character is specified by:
-- A named recipe defining base attributes (role, skin tone, height class)
-- Variation parameters (outfit colors, accessory selections)
-- Role-based joint/attachment contracts mapping to semantic rig channels
-- Authorized import references for geometry and texture sources
-- Consistent voice/auditory identifiers
+## Native recipe model
 
-The system operates **without automatic 2D-to-3D geometry conversion** until proven safe. All imported assets use explicit local paths or verified URLs with dependency metadata tracking.
+`engine/assets.hpp` keeps the existing `CharacterRecipe` fields and adds optional metadata with neutral defaults:
+- `height` (0.5-3.0 m) and `build` (0.7-1.3), preserving current humanoid geometry scaling.
+- `role` (lowercase identifier, default `hero`), `voice` (`neutral`, `clear`, `deep`, `whisper`) and `accessories` (ordered, deduplicated supported names).
+- Base colors `skin`, `shirt`, `pants`, `hair`; accessories derive their colors from the recipe unless a dedicated color is supplied.
 
-## Requirements (P2)
+A `CharacterRegistry` maps stable actor IDs to recipes. IDs are lowercase ASCII identifiers matching story actor rules; duplicate or malformed IDs are rejected. The registry validates every recipe before insertion and never mutates a stored recipe during render.
 
-From roadmap exit criteria:
-1. **Distinct reusable character recipes** - Parameterized templates for consistent character generation
-2. **Outfit/accessory variation** - Composable layer system with color/size selection
-3. **Role/joint/attachment contract** - Explicit mapping between character roles and rig channels (hand attachment, torso lean, head behavior)
-4. **Safe image reference/texture import** - Authorized URLs or local paths with provenance tracking
-5. **Consistent IDs and voice** - Unique identifiers matching animation targets; vocalization patterns per role
-6. **Do not promise automatic 2D-to-3D geometry** unless tested
+### Role and rig contracts
 
-## Character Recipe Structure
+| Role | Torso pitch limit | Head yaw limit | Hand attachment | Notes |
+|---|---|---|---|---|
+| `guardian` | 0.15 rad | 0.80 rad | `right_hand` | Defensive, restrained head movement |
+| `messenger` | 0.20 rad | 1.00 rad | `right_hand` | Expression channels available |
+| `warrior` | 0.30 rad | 1.00 rad | `right_hand` | Grip/attack poses |
+| `explorer` | 0.25 rad | 1.00 rad | `right_hand` | Bounded head pitch |
+| `hero`, `villager`, `zombie` | 0.35 rad | 1.10 rad | `right_hand` | Existing planner roles keep prior visuals |
+| unknown roles | 0.35 rad | 1.10 rad | `right_hand` | Conservative default contract |
 
-### Base recipe (C++/JSON)
+A contract is valid only when every requested limit fits the actual rig capability (for example, a requested head yaw of 1.5 rad or pitch of 1.0 rad exceeds the current clamps and must be rejected). Attachment names must exist in the actor `rig_map`; unsupported dual-hand or arbitrary socket requests fail explicitly rather than being silently ignored.
 
-```json
-{
-  "id": "char_001",
-  "name": "Guardian",
-  "role": "guardian",
-  "skin_tone": "beige",
-  "height_class": "tall"
-}
-```
+## Procedural accessories
 
-### Variation extension
+Supported accessories are original voxel additions generated by the native core; no downloaded art is used:
+- `hat`: brim and crown attached to the head pivot.
+- `scarf`: neck wrap attached to the torso.
+- `backpack`: rear torso block.
+- `shoulder_pads`: paired shoulder blocks.
 
-```json
-{
-  "recipe_id": "char_001",
-  "base_name": "Guardian Alpha",
-  "outfit_color": "#FF5500",
-  "accessories": ["hilt_of_stars"],
-  "voice_pattern": "deep_rumble"
-}
-```
+Unknown accessory names, excessive counts, invalid colors or geometry outside bounded character dimensions are rejected. Accessory geometry is included in the deterministic character asset output and mapped by role in Godot, so it follows the same head/torso transforms as the base body. The base seven-part asset remains unchanged for recipes without accessories.
 
-### Role-based joint/attachment contract
+## Safe asset references and provenance
 
-| Role | Joint constraints | Attachment rules | Priority over gait |
-|------|------------------|------------------|--------------------|
-| guardian | torso lean ±0.15 rad, head yaw ±0.8 rad | hand attached to forearm pivot only | moderate |
-| messenger | head look within 60°, expression channel enabled | hand attachment optional (speech-dependent) | low |
-| warrior | torso lean ±0.3 rad, hand grip detection | dual-hand possible; sword attachment via combat_rig mapping | high |
-| explorer | head pitch ±1.0 rad, arm swing independent of gait | single hand attachment with tool support | low |
+The first increment accepts only procedural geometry. If a recipe carries a non-empty imported asset reference, validation must reject it with a clear error unless a future loader explicitly supports that type. Reference validation rules for future work:
+- Only relative local paths under an authorized project asset root; reject absolute paths, drive-letter paths, `..` traversal, URLs and network schemes.
+- Require an explicit SHA-256 digest and provenance/license record before loading; never fetch external URLs automatically.
+- Reject unsupported formats and size/part limits instead of ignoring fields.
+- Treat external URLs as opt-in future work only; the current milestone has no network path.
 
-## Import Reference Format
+## Text planner and JSON compatibility
 
-### Safe asset references (local-first)
+Existing appearance keys (`skin`, `shirt`, `pants`, `hair`, `build`) remain unchanged. Optional `height`, `role`, `accessories` and `voice` fields may be emitted when non-default; Godot reads them through the native bridge. Planner role defaults for existing prompts remain visually compatible (zombie/villager palette and proportions are preserved when no new variation is requested).
 
-```json
-{
-  "geometry_source": {
-    "type": "local_path",
-    "base_mesh": "assets/chars/base_morph.glb",
-    "variant_map": ["outfit_color.png", "hilt_of_stars.glb"],
-    "validation_hash": "sha256:abc123..."
-  },
-  "texture_source": {
-    "type": "local_path",
-    "material": "assets/materials/skin_texture.zip"
-  }
-}
-```
+## Validation gates
 
-### Authorized external reference (opt-in only)
+- Native tests (`character_factory_tests`): registry creation/lookup, duplicate and malformed IDs, height/build/color bounds, unknown voice/accessory rejection, procedural accessory geometry determinism, role contract acceptance and rejection of contracts exceeding rig limits, and rejection of unsafe asset references.
+- Godot headless tests: parse an appearances document containing accessories and varied recipes; verify base + accessory blocks are attached to the expected head/torso pivots and that invalid recipes fail through the bridge. Existing `visual_smoke.gd` and combat/expression fixtures must still pass.
+- Visual check: render at least one scene with two distinct recipes (different proportions, outfit colors and accessories) and inspect head/torso placement, hand sockets and reset behavior. Record commands, results and limits in EXPERIMENTS.md.
 
-```json
-{
-  "geometry_source": {
-    "type": "verified_url",
-    "url": "https://storage.cineforge.example/assets/chars/",
-    "allowed_paths": ["*morf*.glb"],
-    "expiry": "2027-12-31",
-    "hash_verification": true
-  },
-  "warning": "External import: verify URL validity before use. No automatic conversion from 2D to 3D."
-}
-```
+## Known limitations
 
-## Dependency Tracking
-
-Each imported asset carries provenance metadata:
-
-| Field | Purpose | Format |
-|-------|---------|--------|
-| `import_id` | Unique trackable reference | `"geom_char_001_outfit_alpha"` |
-| `source_type` | local_path, verified_url, or none | string enum |
-| `validation_hash` | SHA-256 of asset bundle for integrity | hex string |
-| `requires_anim_support` | Whether geometry expects pose channel binding | true/false |
-| `version` | Asset schema version | integer |
-
-### Dependency graph (C++ struct)
-
-```cpp
-struct AssetBundle {
-  std::string import_id;
-  std::string source_type;           // local_path | verified_url
-  std::string validation_hash;       // SHA-256 hex
-  bool requires_anim_support;        // needs pose channel mapping
-  int version;                       // schema version
-  
-  // Asset references
-  std::string geometry_path;         // relative to session root
-  std::string texture_path;          // material/texture source
-};
-
-struct CharacterRecipe {
-  std::string id;                    // "char_001"
-  std::string name;                  // "Guardian"
-  Role role;                         // enum: guardian, messenger, warrior...
-  SkinTone skin_tone;               // string enum
-  HeightClass height_class;          // string enum
-  
-  // Variation parameters
-  Color outfit_color;                // hex or RGBA tuple
-  std::vector<std::string> accessories;
-  VoicePattern voice_pattern;        // string enum or ID reference
-  
-  // Import tracking
-  AssetBundle geometry_asset;        // validated and immutable
-  AssetBundle texture_asset;         // validated and immutable
-  
-  // Rig compatibility
-  bool supports_rig_channels;        // true if animation engine compatible
-  std::vector<JointConstraint> joint_constraints;
-};
-```
-
-## Implementation Requirements
-
-### C++ Core (native renderer)
-- **CharacterRegistry**: Map `RecipeID` → canonical character definition
-- **Recipe parser**: JSON loader with validation against schema
-- **Joint constraint validator**: Precheck if rig supports required attachment points
-- **Import verifier**: Validate local paths exist; verify hash for external URLs
-
-### Godot Adapter
-- `CharacterDefinition`: Struct wrapper exposing variation API
-- `rig_channel_mapping`: Map role-based constraints to pose channels
-- Import validation in GDScript before asset loading
-
-### Validation Gate
-- Reject recipe if joint/attachment contract exceeds rig capabilities
-- Fail fast on invalid local path (path not found)
-- Warn on external URLs without hash verification enabled
-
-## Test Fixtures & Evidence
-
-### Native tests (CTest targets to create)
-1. `test_character_registry_creation` - Recipe loading from JSON
-2. `test_joint_constraint_validation` - Rig capability precheck
-3. `test_asset_import_verification` - Hash validation on import
-4. `test_role_channel_mapping` - Guardian/messenger/warrior channel compatibility
-
-### Godot smoke tests
-1. `test_varient_character_generation` - Outfit/accessory composition
-2. `test_rig_attachment_points` - Pose channel mapping to geometry pivots
-3. `test_voice_pattern_assignment` - Voice pattern per role
-
-### Evidence recording
-- Record successful recipe creation for each test
-- Document joint constraint vs rig compatibility outcomes
-- Track import validation steps (local existence, hash verification)
-
-## Known Limitations
-
-1. **No automatic 2D-to-3D geometry conversion** - Must use explicit 3D asset sources or proven 2D→3D pipelines tested for this milestone
-2. **Asset variety limited to local/verified paths** - No arbitrary cloud imports until trust model expanded
-3. **Voice requires external synthesis provider** (e.g. Piper) integrated in later phase
-4. **Joint constraints are static** - Cannot dynamically override rig capability checks mid-generation
-
-## Future Enhancements (deferred to P3/P4)
-
-- [ ] Dynamic asset streaming from external sources with hash verification
-- [ ] 2D sketch → 3D geometry pipeline (requires safety review before testing)
-- [ ] Procedural mesh generation matching character height/skin class
-- [ ] Voice synthesis integration with lip-sync approximation
-- [ ] Role learning via observation of existing character animations
-
-## Related Milestones
-
-| P1 | Animation Engine V3 - Provides pose channel definitions, rig mapping, and deterministic motion intent |
-|---|---|
-| P0 | Local verification complete - Native tests pass, demo/render separation verified |
-| P3 | Scene/world continuity - Character IDs will be resolved against world state |
+- No image/texture/mesh import or 2D-to-3D conversion is implemented; only safe validation/rejection behavior is planned for references.
+- Accessories are fixed procedural primitives, not general mesh attachments.
+- Role contracts are static metadata checked at validation time; they do not dynamically constrain animation beyond the actual rig clamps.
+- Voice metadata is not synthesized; speech/audio providers remain opt-in work for a later milestone.
