@@ -101,6 +101,8 @@ func _run():
 		or int(capabilities.get("max_actors", 0)) != 8 \
 		or "move" not in capabilities.get("actions", []) or "strike" not in capabilities.get("actions", []) \
 		or "desert" not in capabilities.get("biomes", []) or "rain" not in capabilities.get("weather", []) \
+		or "voxel" not in capabilities.get("visual_styles", []) or "lowpoly" not in capabilities.get("visual_styles", []) \
+		or "cartoon" not in capabilities.get("visual_styles", []) \
 		or (capabilities.get("grammar_examples", []) as Array).is_empty():
 		_fail(25, "Capability manifest discovery failed")
 		return
@@ -372,6 +374,101 @@ func _run():
 	if absf(actor.rotation.x - 1.35) > 0.001 or absf(head_pivot.rotation.y - 0.8) > 0.001:
 		builder.free()
 		_fail(14, "Godot rig did not preserve downed torso or clamp head")
+		return
+	# Low-poly provider shares the semantic rig/face/import contract with voxel style.
+	var low_provider = preload("res://style_lowpoly.gd").new()
+	var low_visuals = preload("res://visual_style.gd").new()
+	var low_combat = preload("res://combat_rig.gd").new()
+	var low_actor := Node3D.new()
+	stage.add_child(low_actor)
+	low_actor.set_meta("role", "guardian")
+	low_actor.set_meta("role_contract", guardian_contract)
+	var low_built: Dictionary = low_provider.build_actor_visuals(low_actor, blocks, [{"actors": [{"sword": true}]}], 0, imported, low_visuals, low_combat)
+	if low_built.is_empty() or low_built["limbs"].size() != 4 or low_built["head_pivot"] == null or low_built["sword"] == null:
+		builder.free()
+		_fail(26, "Low-poly provider did not build the shared rig contract")
+		return
+	var low_torso_ok := false
+	for child in low_actor.get_children():
+		if child is MeshInstance3D and str(child.get_meta("character_role", "")) == "torso":
+			low_torso_ok = child.mesh is CylinderMesh and child.material_override is StandardMaterial3D \
+				and child.material_override.albedo_texture is Texture2D \
+				and str(child.get_meta("asset_license", "")) == "CC0-1.0"
+	var low_head_mesh = low_built["head_pivot"].get_child(0)
+	if not low_torso_ok or not (low_head_mesh is MeshInstance3D and low_head_mesh.mesh is SphereMesh):
+		builder.free()
+		_fail(26, "Low-poly provider did not apply faceted meshes or authorized texture metadata")
+		return
+	var low_rig: Dictionary = low_actor.get_meta("rig_map", {})
+	if not low_rig.has("left_hand") or not low_rig.has("right_hand") or low_built["sword"].get_parent() != low_rig["right_hand"]:
+		builder.free()
+		_fail(27, "Low-poly provider did not register shared hand sockets/attachment")
+		return
+	low_combat.apply(low_actor, low_built["limbs"], low_built["sword"], contract_sample)
+	if absf(low_built["head_pivot"].rotation.y - 0.8) > 0.001 or absf(low_actor.rotation.x - 1.35) > 0.001:
+		builder.free()
+		_fail(28, "Low-poly rig did not consume shared role/pose contract")
+		return
+	# 3D cartoon provider shares the same semantic rig/import contract with rounded meshes.
+	var cartoon_provider = preload("res://style_cartoon.gd").new()
+	var cartoon_visuals = preload("res://visual_style.gd").new()
+	var cartoon_combat = preload("res://combat_rig.gd").new()
+	var cartoon_actor := Node3D.new()
+	stage.add_child(cartoon_actor)
+	cartoon_actor.set_meta("role", "guardian")
+	cartoon_actor.set_meta("role_contract", guardian_contract)
+	var cartoon_built: Dictionary = cartoon_provider.build_actor_visuals(cartoon_actor, blocks, [{"actors": [{"sword": true}]}], 0, imported, cartoon_visuals, cartoon_combat)
+	if cartoon_built.is_empty() or cartoon_built["limbs"].size() != 4 or cartoon_built["head_pivot"] == null or cartoon_built["sword"] == null:
+		builder.free()
+		_fail(29, "Cartoon provider did not build the shared rig contract")
+		return
+	var cartoon_torso_ok := false
+	for child in cartoon_actor.get_children():
+		if child is MeshInstance3D and str(child.get_meta("character_role", "")) == "torso":
+			cartoon_torso_ok = child.mesh is CapsuleMesh and child.material_override is StandardMaterial3D \
+				and child.material_override.albedo_texture is Texture2D \
+				and str(child.get_meta("asset_license", "")) == "CC0-1.0"
+	var cartoon_head_mesh = cartoon_built["head_pivot"].get_child(0)
+	if not cartoon_torso_ok or not (cartoon_head_mesh is MeshInstance3D and cartoon_head_mesh.mesh is SphereMesh and cartoon_head_mesh.mesh.radial_segments >= 16):
+		builder.free()
+		_fail(29, "Cartoon provider did not apply rounded meshes or authorized texture metadata")
+		return
+	var cartoon_rig: Dictionary = cartoon_actor.get_meta("rig_map", {})
+	if not cartoon_rig.has("left_hand") or not cartoon_rig.has("right_hand") or cartoon_built["sword"].get_parent() != cartoon_rig["right_hand"]:
+		builder.free()
+		_fail(30, "Cartoon provider did not register shared hand sockets/attachment")
+		return
+	cartoon_combat.apply(cartoon_actor, cartoon_built["limbs"], cartoon_built["sword"], contract_sample)
+	if absf(cartoon_built["head_pivot"].rotation.y - 0.8) > 0.001 or absf(cartoon_actor.rotation.x - 1.35) > 0.001:
+		builder.free()
+		_fail(31, "Cartoon rig did not consume shared role/pose contract")
+		return
+	# Style providers must not change camera or animation sampling for the same scene.
+	var equivalence_base := {
+		"version": 1, "fps": 30, "ticks": 24,
+		"world": {"biome": "forest", "time": "day"},
+		"appearances": {"a": {"role": "explorer"}, "b": {"role": "messenger"}},
+		"actors": [{"id": "a", "start": [0, 0, 0], "sword": true}, {"id": "b", "start": [1.2, 0, 0.4]}],
+		"actions": [
+			{"kind": "move", "actor": "a", "begin": 0, "end": 24, "destination": [1.5, 0, 0]},
+			{"kind": "wave", "actor": "b", "begin": 4, "end": 18, "destination": [1.2, 0, 0.4]}
+		],
+		"objects": [{"id": "gem", "position": [0.4, 0, -0.4]}],
+		"shots": [{"begin": 0, "end": 25, "kind": "wide", "blend": 0}],
+		"fades": [{"begin": 0, "end": 4, "from": 1, "to": 0, "color": [0, 0, 0]}]
+	}
+	var voxel_doc: Dictionary = equivalence_base.duplicate(true)
+	voxel_doc["visual_style"] = "voxel"
+	var lowpoly_doc: Dictionary = equivalence_base.duplicate(true)
+	lowpoly_doc["visual_style"] = "lowpoly"
+	var cartoon_doc: Dictionary = equivalence_base.duplicate(true)
+	cartoon_doc["visual_style"] = "cartoon"
+	var voxel_timeline: String = JSON.stringify(bridge.compile_scene(voxel_doc))
+	var lowpoly_timeline: String = JSON.stringify(bridge.compile_scene(lowpoly_doc))
+	var cartoon_timeline: String = JSON.stringify(bridge.compile_scene(cartoon_doc))
+	if voxel_timeline.length() < 100 or voxel_timeline != lowpoly_timeline or lowpoly_timeline != cartoon_timeline:
+		builder.free()
+		_fail(32, "Style providers changed compiled camera/animation samples")
 		return
 	# main.gd owns a not-yet-added Camera3D and dialogue Node; release them before leaving the tree.
 	var builder_camera = builder.get("camera")

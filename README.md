@@ -25,3 +25,6 @@ See [Combat V1](docs/COMBAT.md) for sword encounters, blocking, dodging, and zom
 ## Multiple environments
 See [World Factory V2](docs/WORLD_FACTORY.md) for named forest, village, mountain, river and interior stages, day/night presets, and multi-location stories.
 
+## Visual styles
+Original procedural voxel remains the default. See [Style providers](docs/STYLE_PROVIDERS.md) for the low-poly and 3D-cartoon providers, shared semantic rig/import contract, `visual_style` JSON field and `render-story.ps1 -VisualStyle` override.
+

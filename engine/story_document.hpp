@@ -204,6 +204,12 @@ inline bool safe_audio_ref(std::string_view path){
  for(unsigned char c:path)if(c<0x21||c>0x7e||c=='\\')return false;
  return path.find("..")==std::string_view::npos;
 }
+inline void validate_visual_style(const Json& scene){
+ if(!scene.has("visual_style"))return;
+ const auto& style=json_string(scene.at("visual_style"),"visual_style");
+ const auto& styles=supported_visual_styles();
+ if(std::find(styles.begin(),styles.end(),style)==styles.end())throw std::invalid_argument("unsupported visual_style: "+style);
+}
 inline void validate_scene_audio(const Json& scene,unsigned ticks){
  if(scene.has("music")){
   const auto& path=json_string(scene.at("music"),"scene music");
@@ -263,7 +269,7 @@ inline Json resolve_story_document(const Json& input){
   try{
    Json scene=sceneList.items[index];
    json_check_keys(scene,{"id","location","world","version","fps","ticks","navigation","dialogue_mode","actors","actions",
-    "objects","object_events","shots","fades","dialogue","appearances","set_assets","layout","music","sfx"},"scene");
+    "objects","object_events","shots","fades","dialogue","appearances","set_assets","layout","music","sfx","visual_style"},"scene");
    if(scene.at("id").kind!=Json::Kind::String||scene.at("location").kind!=Json::Kind::String)throw std::invalid_argument("id and location must be strings");
    std::string id=scene.at("id").text,location=scene.at("location").text;
    if(!valid_story_name(id))throw std::invalid_argument("invalid scene id");
@@ -277,6 +283,7 @@ inline Json resolve_story_document(const Json& input){
    bool navigation=scene.has("navigation")?json_bool(scene.at("navigation"),"navigation"):false;
    validate_optional_collections(scene);
    validate_scene_audio(scene,ticks);
+   validate_visual_style(scene);
    if(scene.has("appearances"))(void)read_roles(nullptr,scene);
    if(rootAppearances)scene.set("appearances",*rootAppearances);
    WorldRecipe world=read_world(scene);

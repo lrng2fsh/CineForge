@@ -1,6 +1,6 @@
 # Multi-scene rendering
 
-Run `powershell -ExecutionPolicy Bypass -File scripts/render-story.ps1 -Story path/to/story.json -Godot path/to/godot_console.exe [-Preset preview|final] [-JobDir path] [-Resume] [-SkipBuild] [-Resolver path]`.
+Run `powershell -ExecutionPolicy Bypass -File scripts/render-story.ps1 -Story path/to/story.json -Godot path/to/godot_console.exe [-Preset preview|final] [-VisualStyle voxel|lowpoly|cartoon] [-JobDir path] [-Resume] [-SkipBuild] [-Resolver path]`. `-VisualStyle` overrides per-scene `visual_style` after resolution; see [STYLE_PROVIDERS.md](STYLE_PROVIDERS.md).
 
 The script acquires an exclusive render lock (`build/story/render.lock`), resolves continuity with the standalone native `cineforge` resolver (`build/director` is rebuilt when its sources are newer), and renders inside an isolated job directory (`build/jobs/<timestamp>-<id>/` by default). It does **not** modify `integrations/godot/demo/movie.json`: each scene is written as `scene-NNNN-movie.json` in the job directory and passed to Godot via `--movie=<absolute path>`. Intermediate AVI, audio mix/normalized WAVs, per-clip MP4s, logs and clip metadata stay in the job directory. A stable copy of the final movie and manifest is written to `build/story/movie.mp4` and `build/story/manifest.json`; the script prints the stable movie path and job/manifest paths.
 

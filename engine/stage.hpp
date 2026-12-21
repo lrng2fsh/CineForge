@@ -34,6 +34,10 @@ inline const std::vector<std::string>& supported_weather(){
  static const std::vector<std::string> values{"clear","rain","snow"};
  return values;
 }
+inline const std::vector<std::string>& supported_visual_styles(){
+ static const std::vector<std::string> values{"voxel","lowpoly","cartoon"};
+ return values;
+}
 inline void validate_world(const WorldRecipe& r){
  auto contains=[](const std::vector<std::string>& values,const std::string& value){
   return std::find(values.begin(),values.end(),value)!=values.end();

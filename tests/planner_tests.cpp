@@ -15,6 +15,9 @@ int main(){
   check(std::find(caps.actions.begin(),caps.actions.end(),"exit")!=caps.actions.end(),"manifest exit action");
   check(std::find(caps.biomes.begin(),caps.biomes.end(),"desert")!=caps.biomes.end(),"manifest desert biome");
   check(std::find(caps.weather.begin(),caps.weather.end(),"rain")!=caps.weather.end(),"manifest rain weather");
+  check(std::find(caps.visual_styles.begin(),caps.visual_styles.end(),"voxel")!=caps.visual_styles.end(),"manifest voxel style");
+  check(std::find(caps.visual_styles.begin(),caps.visual_styles.end(),"lowpoly")!=caps.visual_styles.end(),"manifest lowpoly style");
+  check(std::find(caps.visual_styles.begin(),caps.visual_styles.end(),"cartoon")!=caps.visual_styles.end(),"manifest cartoon style");
   check(std::find(caps.planners.begin(),caps.planners.end(),"chat-completions")!=caps.planners.end(),"manifest chat planner");
   check(std::find(caps.planners.begin(),caps.planners.end(),"action-file")!=caps.planners.end(),"manifest action-file planner");
   check(caps.normalizer=="cineforge.script-normalizer.v1","manifest normalizer version");

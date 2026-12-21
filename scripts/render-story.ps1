@@ -4,6 +4,7 @@ param(
     [switch]$SkipBuild,
     [string]$Resolver="",
     [ValidateSet("preview","final")][string]$Preset="final",
+    [ValidateSet("voxel","lowpoly","cartoon")][string]$VisualStyle="",
     [string]$JobDir="",
     [switch]$Resume
 )
@@ -165,9 +166,13 @@ try{
  }elseif(!(Test-Path -LiteralPath $resolverExe -PathType Leaf)){throw "Resolver not found: $resolverExe"}
  $resolvedStory=Join-Path $jobDirFull "resolved-story.json"
  Run $resolverExe @("resolve-story","--input",$storyPath,"--output",$resolvedStory)
- Copy-Item -LiteralPath $resolvedStory -Destination (Join-Path $storyOutDir "resolved-story.json") -Force
  $doc=Get-Content -Raw $resolvedStory | ConvertFrom-Json
  if(!$doc.scenes -or $doc.scenes.Count -gt 128){throw "Invalid scene list"}
+ if($VisualStyle){
+  foreach($scene in $doc.scenes){$scene | Add-Member -NotePropertyName visual_style -NotePropertyValue $VisualStyle -Force}
+  [IO.File]::WriteAllText($resolvedStory,($doc | ConvertTo-Json -Depth 100),$utf8)
+ }
+ Copy-Item -LiteralPath $resolvedStory -Destination (Join-Path $storyOutDir "resolved-story.json") -Force
  $resolvedHash=FileSha $resolvedStory
  $fileHashes=[ordered]@{}
  foreach($relative in @(
@@ -177,6 +182,9 @@ try{
   "integrations/godot/demo/dialogue.gd",
   "integrations/godot/demo/combat_rig.gd",
   "integrations/godot/demo/visual_style.gd",
+  "integrations/godot/demo/style_voxel.gd",
+  "integrations/godot/demo/style_lowpoly.gd",
+  "integrations/godot/demo/style_cartoon.gd",
   "scripts/render-story.ps1",
   "scripts/render-windows.ps1",
   "scripts/mix-dialogue-audio.py",
@@ -229,6 +237,7 @@ try{
     width=$width;height=$height;fps=30;x264_preset=$x264Preset;x264_crf=$crf
     audio_codec="aac";audio_sample_rate=48000;audio_channels=2;audio_bitrate="128k"
     audio_normalizer="two-pass loudnorm I=-16 TP=-1.5 LRA=11"
+    visual_style_override=$VisualStyle
     cache_key_version=4
    }
    dependencies=[ordered]@{

@@ -291,5 +291,28 @@ func _run():
 		push_error("Invalid viseme value accepted")
 		quit(35)
 		return
+	# Low-poly style provider produces its own prop meshes while sharing materials.
+	var low_style = preload("res://style_lowpoly.gd").new()
+	var prop_holder := Node3D.new()
+	root.add_child(prop_holder)
+	low_style.add_prop(prop_holder, {"kind": 0, "position": Vector3.ZERO, "scale": 1.0}, style)
+	low_style.add_prop(prop_holder, {"kind": 1, "position": Vector3(2, 0, 0), "scale": 1.0}, style)
+	if prop_holder.get_child_count() != 4 or not (prop_holder.get_child(0) is MeshInstance3D and prop_holder.get_child(0).mesh is CylinderMesh) \
+		or not (prop_holder.get_child(3) is MeshInstance3D and prop_holder.get_child(3).mesh is SphereMesh):
+		push_error("Low-poly prop provider failed")
+		quit(36)
+		return
+	# Cartoon style provider uses rounded meshes for the same props.
+	var cartoon_style = preload("res://style_cartoon.gd").new()
+	var cartoon_holder := Node3D.new()
+	root.add_child(cartoon_holder)
+	cartoon_style.add_prop(cartoon_holder, {"kind": 0, "position": Vector3.ZERO, "scale": 1.0}, style)
+	cartoon_style.add_prop(cartoon_holder, {"kind": 1, "position": Vector3(2, 0, 0), "scale": 1.0}, style)
+	if cartoon_holder.get_child_count() != 5 or not (cartoon_holder.get_child(0) is MeshInstance3D and cartoon_holder.get_child(0).mesh is CapsuleMesh) \
+		or not (cartoon_holder.get_child(1) is MeshInstance3D and cartoon_holder.get_child(1).mesh is SphereMesh) \
+		or not (cartoon_holder.get_child(4) is MeshInstance3D and cartoon_holder.get_child(4).mesh is SphereMesh):
+		push_error("Cartoon prop provider failed")
+		quit(37)
+		return
 	print("CineForge visual smoke passed")
 	quit()

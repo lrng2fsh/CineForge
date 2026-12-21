@@ -9,6 +9,7 @@ P7 render jobs are isolated and dependency-recorded. Each `render-story.ps1` job
 - `examples/weather-fades.json`, preview multi-scene (640x360): 2 clips 179+181 frames = 360 frames / 12.000 s video + AAC, final validation decode OK; CPU 1.53-1.63 ms/frame, GPU 0.67-0.90 ms/frame; concat 0.06 s.
 - Cache test (silent one-scene 150-frame preview): first job 14.26 s; new job with same key took 0.35 s with `cached=true`, final frame count 150 and decode OK.
 - Lock test: an existing `build/story/render.lock` rejects a new job and is preserved.
+- `examples/style-showcase.json`, final multi-style (voxel/lowpoly/cartoon), 1280x720, 3 clips 178+181+181 = 540 frames / 18.000 s decode OK, 5,245,148 bytes; clip render 16.26/7.41/7.66 s, encode 2.18/1.72/2.26 s, Godot CPU 1.29/1.35/1.47 ms/frame, GPU 1.14/1.02/1.08 ms/frame, sampled peak working set 145.6/143.7/145.2 MB, job elapsed 39.06 s, concat 0.10 s.
 - Earlier P4 measurements on the same workstation: weather-fades 1.45-1.56 ms CPU / 0.81-1.17 ms GPU per frame; cinematics 1.28-1.54 ms CPU / 1.00-1.44 ms GPU per frame.
 
 ## Interpretation and limits

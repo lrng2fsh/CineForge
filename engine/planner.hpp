@@ -12,7 +12,7 @@ struct PlannerCapabilities {
  std::string schema="cineforge.capabilities.v1";
  std::string story_schema{kStorySchema};
  std::vector<std::string> actions;
- std::vector<std::string> biomes,times,weather;
+ std::vector<std::string> biomes,times,weather,visual_styles;
  std::vector<std::string> object_events{"pickup","drop","exchange"};
  std::vector<std::string> dialogue_modes{"both","audio","bubbles","none"};
  std::vector<std::string> planners{"local","chat-completions","action-file"};
@@ -32,6 +32,7 @@ inline PlannerCapabilities planner_capabilities(){
  c.biomes=supported_biomes();
  c.times=supported_times();
  c.weather=supported_weather();
+ c.visual_styles=supported_visual_styles();
  return c;
 }
 inline Json string_array(const std::vector<std::string>& values){
@@ -47,6 +48,7 @@ inline Json capability_manifest_json_value(const PlannerCapabilities& c){
  out.set("biomes",string_array(c.biomes));
  out.set("times",string_array(c.times));
  out.set("weather",string_array(c.weather));
+ out.set("visual_styles",string_array(c.visual_styles));
  out.set("object_events",string_array(c.object_events));
  out.set("dialogue_modes",string_array(c.dialogue_modes));
  out.set("planners",string_array(c.planners));
