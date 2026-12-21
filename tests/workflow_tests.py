@@ -47,13 +47,14 @@ class LibraryTests(unittest.TestCase):
         data = load(LIB / "styles.json")
         self.assertEqual(data["schema"], "cineforge.library.styles.v1")
         styles = data["styles"]
-        self.assertEqual(set(styles), {"voxel", "lowpoly", "cartoon"})
+        self.assertEqual(set(styles), {"voxel", "lowpoly", "cartoon", "anime"})
         self.assertTrue(styles["voxel"]["default"])
-        for key in ("lowpoly", "cartoon"):
+        for key in ("lowpoly", "cartoon", "anime"):
             self.assertFalse(styles[key]["default"])
         for style in styles.values():
             self.assertTrue((ROOT / style["provider"]).is_file())
             self.assertTrue(style["label"] and style["description"])
+        self.assertTrue((ROOT / "integrations" / "godot" / "demo" / "anime_toon.gdshader").is_file())
 
     def test_audio_library(self):
         data = load(LIB / "audio.json")

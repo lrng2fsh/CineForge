@@ -13,7 +13,8 @@ var environment_fx = preload("res://environment_fx.gd").new()
 var style_providers: Dictionary = {
 	"voxel": preload("res://style_voxel.gd").new(),
 	"lowpoly": preload("res://style_lowpoly.gd").new(),
-	"cartoon": preload("res://style_cartoon.gd").new()
+	"cartoon": preload("res://style_cartoon.gd").new(),
+	"anime": preload("res://style_anime.gd").new()
 }
 var active_style_provider = null
 var weather_fx: Node3D = null
@@ -24,6 +25,8 @@ var sfx_events: Array = []
 var fade_layer: CanvasLayer
 var fade_rect: ColorRect
 func box(parent: Node3D, size: Vector3, center: Vector3, color: Color, surface: String = "solid", imported_texture: Texture2D = null) -> MeshInstance3D:
+	if active_style_provider != null and active_style_provider.has_method("make_box"):
+		return active_style_provider.make_box(parent, size, center, color, surface, visuals, imported_texture)
 	return visuals.box(parent, size, center, color, surface, imported_texture)
 func build_actor_visuals(actor: Node3D, blocks: Array, frames_list: Array, actor_index: int, imports: Dictionary = {}) -> Dictionary:
 	var provider = active_style_provider

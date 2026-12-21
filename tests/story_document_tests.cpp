@@ -168,7 +168,7 @@ int main(){
   rejects([&]{resolve_story_json(R"({"scenes":[{"id":"a","location":"square","version":1,"fps":30,"ticks":30,"actors":[{"id":"hero","start":[0,0,0]}],"actions":[],"sfx":[{"tick":99,"audio":"res://audio/generated/chime.wav"}]}]})");},"out-of-range sfx tick accepted");
 
   // Visual style selection is validated and preserved.
-  for(const char* styleName:{"voxel","lowpoly","cartoon"}){
+  for(const char* styleName:{"voxel","lowpoly","cartoon","anime"}){
    const std::string styleSource=std::string(R"({"scenes":[{"id":"s1","location":"park","version":1,"fps":30,"ticks":30,"visual_style":")")+styleName+R"(","actors":[{"id":"hero","start":[0,0,0]}],"actions":[]}]})";
    auto styleScene=resolve_story_document(parse_json(styleSource));
    check(styleScene.at("scenes").items[0].at("visual_style").text==styleName,"resolver visual style");

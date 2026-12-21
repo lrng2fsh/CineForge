@@ -6,7 +6,7 @@ param(
     [ValidateRange(2,300)][int]$Duration = 12,
     [string]$Story,
     [string]$Output,
-    [ValidateSet("voxel","lowpoly","cartoon")][string]$Style,
+    [ValidateSet("voxel","lowpoly","cartoon","anime")][string]$Style,
     [ValidateSet("both","audio","bubbles","none")][string]$DialogueMode,
     [string]$Scene,
     [ValidateSet("day","dawn","dusk","night")][string]$Time,
@@ -155,6 +155,10 @@ if ($Command -eq "new") {
         Run-Captured $planner $editArgs
     }
     if (!$MusicPreset) { $MusicPreset = "adventure" }
+    if (!$Style) {
+        $Style = "anime"
+        Run-Captured $planner @("story-edit", "--input", $storyPath, "--output", $storyPath, "--style", $Style)
+    }
     if ($ApplyCharacterLibrary -or $WorldPreset -or $MusicPreset) {
         $doc = Read-JsonFile $storyPath
         if ($MusicPreset) { $doc = Apply-AudioPreset $doc $MusicPreset }

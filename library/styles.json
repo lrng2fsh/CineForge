@@ -19,6 +19,12 @@
       "default": false,
       "provider": "integrations/godot/demo/style_cartoon.gd",
       "description": "Smooth higher-segment spheres and capsule limbs/torso with rounded props."
+    },
+    "anime": {
+      "label": "Cel-shaded cartoon anime",
+      "default": false,
+      "provider": "integrations/godot/demo/style_anime.gd",
+      "description": "Original cel-banded toon shader, dark inverted-hull outlines, larger anime eyes, styled bangs and rounded models sharing the semantic rig."
     }
   }
 }

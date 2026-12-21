@@ -14,6 +14,7 @@ P7 render jobs are isolated and dependency-recorded. Each `render-story.ps1` job
 - P9 quality-hardening regression preview run (20 stories / 21 style variants, 37,800 frames, 2026-12-21): wall 989.02 s, median per-variant render 47.6 s (one 3.18 s validated cache hit for `c13`), 0 failures/0 decode/0 black; added actor-occluder scoring has negligible frame-time impact.
 - Environment showcase preview (`examples/environment-showcase.json`, 3 clips/360 frames 640x360 voxel/lowpoly/cartoon, 2026-12-21): elapsed 24.52 s; clip CPU 1.61/1.72/1.82 ms/frame, GPU 0.84/0.77/0.82 ms/frame, peak WS 150.1/138.9/141.6 MB, decode OK. Ambient detail adds bounded shadowless meshes (<=141 meshes in sampled scene) with small frame-time increase and no navigation/collision changes.
 - Music showcase preview (`examples/music-showcase.json`, 240 frames 640x360 low-poly with loop music/chime/steps, 2026-12-21): 19.26 s wall, 486,316 bytes, decode OK; mixed/normalized to -16.82 LUFS in-pipeline and measured -16.16 LUFS / -1.13 dBTP in final AAC output.
+- Anime showcase preview (`examples/anime-showcase.json`, 240 frames 640x360 cel-shaded anime + music/SFX, 2026-12-21): 19.41 s wall, 543,375 bytes, decode OK; CPU 2.26 ms/frame, GPU 0.98 ms/frame, peak WS 158.4 MB.
 - Earlier P4 measurements on the same workstation: weather-fades 1.45-1.56 ms CPU / 0.81-1.17 ms GPU per frame; cinematics 1.28-1.54 ms CPU / 1.00-1.44 ms GPU per frame.
 
 ## Interpretation and limits

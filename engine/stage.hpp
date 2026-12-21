@@ -35,7 +35,7 @@ inline const std::vector<std::string>& supported_weather(){
  return values;
 }
 inline const std::vector<std::string>& supported_visual_styles(){
- static const std::vector<std::string> values{"voxel","lowpoly","cartoon"};
+ static const std::vector<std::string> values{"voxel","lowpoly","cartoon","anime"};
  return values;
 }
 inline void validate_world(const WorldRecipe& r){

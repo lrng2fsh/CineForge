@@ -18,6 +18,7 @@ int main(){
   check(std::find(caps.visual_styles.begin(),caps.visual_styles.end(),"voxel")!=caps.visual_styles.end(),"manifest voxel style");
   check(std::find(caps.visual_styles.begin(),caps.visual_styles.end(),"lowpoly")!=caps.visual_styles.end(),"manifest lowpoly style");
   check(std::find(caps.visual_styles.begin(),caps.visual_styles.end(),"cartoon")!=caps.visual_styles.end(),"manifest cartoon style");
+  check(std::find(caps.visual_styles.begin(),caps.visual_styles.end(),"anime")!=caps.visual_styles.end(),"manifest anime style");
   check(std::find(caps.planners.begin(),caps.planners.end(),"chat-completions")!=caps.planners.end(),"manifest chat planner");
   check(std::find(caps.planners.begin(),caps.planners.end(),"action-file")!=caps.planners.end(),"manifest action-file planner");
   check(caps.normalizer=="cineforge.script-normalizer.v1","manifest normalizer version");

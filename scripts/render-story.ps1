@@ -4,7 +4,7 @@ param(
     [switch]$SkipBuild,
     [string]$Resolver="",
     [ValidateSet("preview","final")][string]$Preset="final",
-    [ValidateSet("voxel","lowpoly","cartoon")][string]$VisualStyle="",
+    [ValidateSet("voxel","lowpoly","cartoon","anime")][string]$VisualStyle="",
     [string]$JobDir="",
     [switch]$Resume
 )
@@ -185,6 +185,8 @@ try{
   "integrations/godot/demo/style_voxel.gd",
   "integrations/godot/demo/style_lowpoly.gd",
   "integrations/godot/demo/style_cartoon.gd",
+  "integrations/godot/demo/style_anime.gd",
+  "integrations/godot/demo/anime_toon.gdshader",
   "integrations/godot/demo/environment_fx.gd",
   "scripts/render-story.ps1",
   "scripts/render-windows.ps1",
