@@ -9,6 +9,7 @@ Checked-in original presets live in `library/`:
 - `library/characters.json` (`cineforge.library.characters.v1`): named procedural recipes (`brann`, `tessa`, `ada`, `sable`, `mira`, `zed`, `hero`) using the same role/color/proportion/accessory recipe schema as story appearances. No external assets.
 - `library/worlds.json` (`cineforge.library.worlds.v1`): named world presets (`glade`, `rainwood`, `haven`, `riverbend`, `summit`, `dunes`, `hearth`, `dawnfield`) with biome/time/weather/fog/seed.
 - `library/styles.json` (`cineforge.library.styles.v1`): `voxel` (default), `lowpoly`, `cartoon` provider ids, labels, descriptions and provider script paths.
+- `library/audio.json` (`cineforge.library.audio.v1`): original generated music/SFX presets. `adventure` (looping `loop.wav`, scene-start `chime.wav`, movement `step.wav` every 18 ticks), `ambient` (music only) and `silent` (remove preset music/SFX). `studio.ps1 -Command new` applies `adventure` by default; pass `-MusicPreset ambient|silent` or use `-Command edit -MusicPreset ...` to change it. Music/SFX are validated and mixed by `render-story.ps1` into loudness-normalized 48 kHz stereo AAC.
 
 List them with:
 
@@ -20,8 +21,9 @@ List them with:
 ## Creator commands
 
 ```powershell
-# Create a validated story from a prompt/action file; optional style/world/character-library edits.
-& .\scripts\studio.ps1 -Command new -PromptFile script.txt -Duration 60 -Style lowpoly -WorldPreset glade -ApplyCharacterLibrary -Output build\my-story.json
+# Create a validated story from a prompt/action file; optional style/world/character-library/audio edits.
+# New stories get the original procedural adventure music + start chime/step SFX by default.
+& .\scripts\studio.ps1 -Command new -PromptFile script.txt -Duration 60 -Style lowpoly -WorldPreset glade -MusicPreset adventure -ApplyCharacterLibrary -Output build\my-story.json
 
 # Preview a compact validated summary plus story-info JSON.
 & .\scripts\studio.ps1 -Command preview -Story build\my-story.json -Output build\my-info.json

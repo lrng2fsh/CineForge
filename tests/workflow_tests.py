@@ -55,6 +55,20 @@ class LibraryTests(unittest.TestCase):
             self.assertTrue((ROOT / style["provider"]).is_file())
             self.assertTrue(style["label"] and style["description"])
 
+    def test_audio_library(self):
+        data = load(LIB / "audio.json")
+        self.assertEqual(data["schema"], "cineforge.library.audio.v1")
+        presets = data["presets"]
+        self.assertEqual(set(presets), {"adventure", "ambient", "silent"})
+        project = ROOT / "integrations" / "godot" / "demo"
+        for preset in presets.values():
+            for key in ("music", "scene_start", "step"):
+                value = preset.get(key)
+                if value:
+                    self.assertTrue(value.startswith("res://audio/"))
+                    self.assertTrue((project / value[len("res://"):]).is_file())
+            self.assertTrue(preset["label"])
+
 
 class ChallengeTests(unittest.TestCase):
     def test_twenty_one_minute_challenge_cases(self):

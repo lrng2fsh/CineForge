@@ -34,3 +34,6 @@ See [Creator workflow](docs/CREATOR_WORKFLOW.md) for `scripts/studio.ps1` (libra
 ## Environment details
 [Environment details](docs/ENVIRONMENT_DETAILS.md) documents the original procedural clouds, flowers, stream ripples/ducks, birds, butterflies and night fireflies added across voxel, low-poly and cartoon styles.
 
+## Music and SFX
+`studio.ps1 -Command new` applies the original `adventure` music/SFX preset by default (`library/audio.json`); change it with `-MusicPreset ambient|silent` or edit it with `-Command edit -MusicPreset ...`. Spoken dialogue voice remains opt-in/separate (local SAPI/Piper/OpenAI integration not yet verified).
+

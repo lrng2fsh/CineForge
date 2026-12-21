@@ -1,0 +1,20 @@
+{
+  "schema": "cineforge.library.audio.v1",
+  "description": "Original procedural music/SFX presets. Paths resolve under the Godot demo project res://audio/.",
+  "presets": {
+    "adventure": {
+      "label": "Adventure motif + movement steps",
+      "music": "res://audio/generated/loop.wav",
+      "scene_start": "res://audio/generated/chime.wav",
+      "step": "res://audio/generated/step.wav",
+      "step_interval_ticks": 18
+    },
+    "ambient": {
+      "label": "Ambient loop only",
+      "music": "res://audio/generated/loop.wav"
+    },
+    "silent": {
+      "label": "Silent (remove preset music/SFX)"
+    }
+  }
+}

@@ -12,8 +12,9 @@ param(
     [ValidateSet("day","dawn","dusk","night")][string]$Time,
     [ValidateSet("clear","rain","snow")][string]$Weather,
     [string]$WorldPreset,
+    [ValidateSet("adventure","ambient","silent")][string]$MusicPreset,
     [switch]$ApplyCharacterLibrary,
-    [ValidateSet("characters","worlds","styles")][string]$LibraryType,
+    [ValidateSet("characters","worlds","styles","audio")][string]$LibraryType,
     [ValidateSet("preview","final")][string]$Preset = "preview",
     [string]$Godot = "godot",
     [string]$JobDir,
@@ -68,9 +69,49 @@ function Read-Library([string]$type) {
     if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Library file missing: $path" }
     return (Read-JsonFile $path)
 }
+function Apply-AudioPreset($doc, [string]$presetName) {
+    $audioLibrary = Read-Library "audio"
+    $entry = $audioLibrary.presets.PSObject.Properties[$presetName]
+    if (!$entry) { throw "Unknown music preset: $presetName" }
+    $preset = $entry.Value
+    foreach ($sc in @($doc.scenes)) {
+        if ($presetName -eq "silent") {
+            $sc.PSObject.Properties.Remove("music")
+            $sc.PSObject.Properties.Remove("sfx")
+            continue
+        }
+        if ($preset.music) { $sc | Add-Member -NotePropertyName music -NotePropertyValue $preset.music -Force }
+        $events = @{}
+        if ($sc.sfx) {
+            foreach ($existing in @($sc.sfx)) {
+                if ($existing) { $events["$($existing.tick)|$($existing.audio)"] = $existing }
+            }
+        }
+        if ($preset.scene_start) {
+            $key = "0|$($preset.scene_start)"
+            if (!$events.ContainsKey($key)) { $events[$key] = [pscustomobject]@{ tick = 0; audio = $preset.scene_start } }
+        }
+        if ($preset.step -and [int]$preset.step_interval_ticks -gt 0) {
+            foreach ($action in @($sc.actions)) {
+                if ($action.kind -in @("move", "run")) {
+                    $stepCount = 0
+                    for ($tick = [int]$action.begin; $tick -lt [int]$action.end -and $stepCount -lt 12; $tick += [int]$preset.step_interval_ticks) {
+                        $key = "$tick|$($preset.step)"
+                        if (!$events.ContainsKey($key)) { $events[$key] = [pscustomobject]@{ tick = $tick; audio = $preset.step } }
+                        $stepCount++
+                    }
+                }
+            }
+        }
+        $list = @($events.Values | Sort-Object tick, audio | Select-Object -First 128)
+        if ($list.Count -gt 0) { $sc | Add-Member -NotePropertyName sfx -NotePropertyValue $list -Force }
+        elseif ($sc.PSObject.Properties["sfx"]) { $sc.PSObject.Properties.Remove("sfx") }
+    }
+    return $doc
+}
 
 if ($Command -eq "library") {
-    $types = @("characters", "worlds", "styles")
+    $types = @("characters", "worlds", "styles", "audio")
     if ($LibraryType) { $types = @($LibraryType) }
     $result = [ordered]@{ schema = "cineforge.library.v1" }
     foreach ($type in $types) {
@@ -82,6 +123,7 @@ if ($Command -eq "library") {
             $detail = ""
             if ($type -eq "characters") { $detail = ("role={0} height={1}" -f $entry.role, $entry.height) }
             elseif ($type -eq "worlds") { $detail = ("{0} | {1} / {2} / {3} | seed={4} fog={5}" -f $entry.label, $entry.biome, $entry.time, $entry.weather, $entry.seed, $entry.fog) }
+            elseif ($type -eq "audio") { $detail = ("{0} | music={1} | step={2}" -f $entry.label, $entry.music, $entry.step) }
             else { $detail = ("{0} | provider={1}{2}" -f $entry.label, $entry.provider, $(if ($entry.default) { " | default" } else { "" })) }
             Write-Host ("  {0}: {1}" -f $prop.Name, $detail)
         }
@@ -112,8 +154,10 @@ if ($Command -eq "new") {
         if ($Weather) { $editArgs += @("--weather", $Weather) }
         Run-Captured $planner $editArgs
     }
-    if ($ApplyCharacterLibrary -or $WorldPreset) {
+    if (!$MusicPreset) { $MusicPreset = "adventure" }
+    if ($ApplyCharacterLibrary -or $WorldPreset -or $MusicPreset) {
         $doc = Read-JsonFile $storyPath
+        if ($MusicPreset) { $doc = Apply-AudioPreset $doc $MusicPreset }
         if ($ApplyCharacterLibrary) {
             $library = Read-Library "characters"
             $appearances = $doc.appearances
@@ -163,13 +207,13 @@ if ($Command -eq "preview") {
 
 if ($Command -eq "edit") {
     if (!$Story -or !$Output) { throw "Specify -Story and -Output." }
-    if (!$Style -and !$DialogueMode -and !$Time -and !$Weather -and !$WorldPreset -and !$ApplyCharacterLibrary) {
-        throw "Specify at least one edit (-Style, -DialogueMode, -Time, -Weather, -WorldPreset or -ApplyCharacterLibrary)."
+    if (!$Style -and !$DialogueMode -and !$Time -and !$Weather -and !$WorldPreset -and !$ApplyCharacterLibrary -and !$MusicPreset) {
+        throw "Specify at least one edit (-Style, -DialogueMode, -Time, -Weather, -WorldPreset, -MusicPreset or -ApplyCharacterLibrary)."
     }
     $storyPath = Resolve-InputPath $Story
     $outPath = Resolve-UserPath $Output
     Ensure-Planner
-    $needsJson = [bool]($ApplyCharacterLibrary -or $WorldPreset)
+    $needsJson = [bool]($ApplyCharacterLibrary -or $WorldPreset -or $MusicPreset)
     $editPath = if ($needsJson) { Join-Path $root ("build/studio/edit-" + [Guid]::NewGuid().ToString("N") + ".json") } else { $outPath }
     New-Item -ItemType Directory -Force (Split-Path -Parent $editPath) | Out-Null
     if ($Style -or $DialogueMode -or $Time -or $Weather) {
@@ -185,6 +229,7 @@ if ($Command -eq "edit") {
     }
     if ($needsJson) {
         $doc = Read-JsonFile $editPath
+        if ($MusicPreset) { $doc = Apply-AudioPreset $doc $MusicPreset }
         if ($ApplyCharacterLibrary) {
             $library = Read-Library "characters"
             $appearances = $doc.appearances

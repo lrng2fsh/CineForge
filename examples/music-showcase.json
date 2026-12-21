@@ -1,0 +1,210 @@
+{
+    "schema":  "cineforge.story.v1",
+    "appearances":  {
+                        "brann":  {
+                                      "role":  "guardian",
+                                      "skin":  [
+                                                   0.60,
+                                                   0.46,
+                                                   0.36
+                                               ],
+                                      "shirt":  [
+                                                    0.22,
+                                                    0.33,
+                                                    0.55
+                                                ],
+                                      "pants":  [
+                                                    0.18,
+                                                    0.20,
+                                                    0.28
+                                                ],
+                                      "hair":  [
+                                                   0.12,
+                                                   0.10,
+                                                   0.08
+                                               ],
+                                      "build":  1.08,
+                                      "height":  1.84,
+                                      "voice":  "deep",
+                                      "accessories":  [
+                                                          "shoulder_pads",
+                                                          "scarf"
+                                                      ]
+                                  },
+                        "tessa":  {
+                                      "role":  "messenger",
+                                      "skin":  [
+                                                   0.65,
+                                                   0.45,
+                                                   0.32
+                                               ],
+                                      "shirt":  [
+                                                    0.86,
+                                                    0.52,
+                                                    0.16
+                                                ],
+                                      "pants":  [
+                                                    0.28,
+                                                    0.24,
+                                                    0.20
+                                                ],
+                                      "hair":  [
+                                                   0.15,
+                                                   0.10,
+                                                   0.06
+                                               ],
+                                      "build":  0.94,
+                                      "height":  1.70,
+                                      "voice":  "clear",
+                                      "accessories":  [
+                                                          "scarf"
+                                                      ]
+                                  }
+                    },
+    "scenes":  [
+                   {
+                       "id":  "scene-1",
+                       "location":  "glade",
+                       "world":  {
+                                     "biome":  "forest",
+                                     "seed":  3889151498,
+                                     "time":  "day",
+                                     "fog":  false
+                                 },
+                       "version":  1,
+                       "fps":  30,
+                       "ticks":  239,
+                       "navigation":  true,
+                       "dialogue_mode":  "bubbles",
+                       "actors":  [
+                                      {
+                                          "id":  "brann",
+                                          "start":  [
+                                                        -1,
+                                                        0,
+                                                        0
+                                                    ]
+                                      },
+                                      {
+                                          "id":  "tessa",
+                                          "start":  [
+                                                        1,
+                                                        0,
+                                                        0
+                                                    ]
+                                      }
+                                  ],
+                       "actions":  [
+                                       {
+                                           "kind":  "wave",
+                                           "actor":  "brann",
+                                           "begin":  0,
+                                           "end":  47,
+                                           "destination":  [
+                                                               0,
+                                                               0,
+                                                               0
+                                                           ]
+                                       },
+                                       {
+                                           "kind":  "expression",
+                                           "actor":  "tessa",
+                                           "begin":  47,
+                                           "end":  95,
+                                           "destination":  [
+                                                               1,
+                                                               0,
+                                                               0
+                                                           ],
+                                           "target":  "happy"
+                                       },
+                                       {
+                                           "kind":  "face",
+                                           "actor":  "brann",
+                                           "begin":  95,
+                                           "end":  143,
+                                           "destination":  [
+                                                               -1.570796327,
+                                                               0,
+                                                               0
+                                                           ]
+                                       },
+                                       {
+                                           "kind":  "move",
+                                           "actor":  "brann",
+                                           "begin":  95,
+                                           "end":  143,
+                                           "destination":  [
+                                                               -2.5,
+                                                               0,
+                                                               0
+                                                           ]
+                                       },
+                                       {
+                                           "kind":  "wave",
+                                           "actor":  "tessa",
+                                           "begin":  143,
+                                           "end":  191,
+                                           "destination":  [
+                                                               0,
+                                                               0,
+                                                               0
+                                                           ]
+                                       },
+                                       {
+                                           "kind":  "face",
+                                           "actor":  "brann",
+                                           "begin":  0,
+                                           "end":  1,
+                                           "destination":  [
+                                                               0,
+                                                               0,
+                                                               0
+                                                           ]
+                                       },
+                                       {
+                                           "kind":  "face",
+                                           "actor":  "tessa",
+                                           "begin":  0,
+                                           "end":  1,
+                                           "destination":  [
+                                                               0,
+                                                               0,
+                                                               0
+                                                           ]
+                                       }
+                                   ],
+                       "objects":  [
+
+                                   ],
+                       "dialogue":  [
+                                        {
+                                            "actor":  "tessa",
+                                            "begin":  191,
+                                            "end":  239,
+                                            "text":  "Listen to the music!"
+                                        }
+                                    ],
+                       "visual_style":  "lowpoly",
+                       "music":  "res://audio/generated/loop.wav",
+                       "sfx":  [
+                                   {
+                                       "tick":  0,
+                                       "audio":  "res://audio/generated/chime.wav"
+                                   },
+                                   {
+                                       "tick":  95,
+                                       "audio":  "res://audio/generated/step.wav"
+                                   },
+                                   {
+                                       "tick":  113,
+                                       "audio":  "res://audio/generated/step.wav"
+                                   },
+                                   {
+                                       "tick":  131,
+                                       "audio":  "res://audio/generated/step.wav"
+                                   }
+                               ]
+                   }
+               ]
+}
