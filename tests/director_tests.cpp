@@ -28,6 +28,11 @@ int main(){try{
  }
  if(covered!=180||!closeB||!mediumA||!reactionB)return 9;
  auto actionFrames=compile_movie(action);direct_shots(actionFrames,plan);
+ // Auto-planned focused cuts between different subjects are hard cuts, avoiding
+ // camera sweeps through actors during close-up transitions.
+ for(size_t i=1;i<plan.size();++i){
+  if(plan[i].kind!="wide"&&plan[i-1].kind!="wide"&&plan[i].actor!=plan[i-1].actor&&plan[i].blend!=0)return 21;
+ }
  // Combat forces wide coverage even when overlapping a pose candidate.
  MovieIR combat;combat.ticks=100;combat.actors={{"a",{0,0,0}},{"b",{1.0,0,0}}};
  combat.combat={{"strike","a","b",20,50}};

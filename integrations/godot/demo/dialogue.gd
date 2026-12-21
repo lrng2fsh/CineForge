@@ -58,11 +58,15 @@ func configure(doc: Dictionary, actors: Array, samples: Array) -> bool:
 			mouth_custom[id] = false
 		var label := Label3D.new()
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.no_depth_test = true
+		label.render_priority = 10
 		label.font_size = 48
 		label.pixel_size = 0.004
 		label.outline_size = 12
 		label.position = Vector3(0,2.2,0)
 		label.visible = false
+		label.set_meta("base_position", label.position)
+		label.set_meta("base_scale", label.scale)
 		actors[j].add_child(label)
 		bubbles[id] = label
 		var player := AudioStreamPlayer3D.new()
@@ -99,6 +103,73 @@ func configure(doc: Dictionary, actors: Array, samples: Array) -> bool:
 				return false
 		lines.append({"actor":id,"begin":begin,"end":end,"text":str(line.get("text","")),"voice":voice,"bubble":mode in ["both","bubbles"] and bool(line.get("bubble",true)),"stream":stream,"mouth":mode != "none","expression":str(line.get("expression","neutral")),"amplitudes":line.get("amplitudes",[]),"visemes":raw_visemes})
 	return true
+func _bubble_bounds(label: Label3D, camera: Camera3D) -> Dictionary:
+	var pos: Vector3 = label.global_position
+	var depth: float = -camera.to_local(pos).z
+	if depth <= 0.05:
+		return {"behind": true}
+	var right: Vector3 = camera.global_transform.basis.x.normalized()
+	var up: Vector3 = camera.global_transform.basis.y.normalized()
+	var world_h: float = label.font_size * label.pixel_size * 1.15
+	var world_w: float = world_h * 0.55 * maxf(1.0, float(label.text.length())) + world_h * 0.35
+	var box: AABB = label.get_aabb()
+	if box.size.x > 0.001 and box.size.y > 0.001:
+		world_w = box.size.x * 1.06
+		world_h = box.size.y * 1.15
+	var half_w: float = world_w * 0.5 * absf(label.scale.x)
+	var half_h: float = world_h * 0.5 * absf(label.scale.y)
+	var left: Vector2 = camera.unproject_position(pos - right * half_w)
+	var right_px: Vector2 = camera.unproject_position(pos + right * half_w)
+	var top: Vector2 = camera.unproject_position(pos + up * half_h)
+	var bottom: Vector2 = camera.unproject_position(pos - up * half_h)
+	return {
+		"behind": false,
+		"depth": depth,
+		"center": camera.unproject_position(pos),
+		"min_x": minf(left.x, right_px.x),
+		"max_x": maxf(left.x, right_px.x),
+		"min_y": minf(top.y, bottom.y),
+		"max_y": maxf(top.y, bottom.y)
+	}
+
+## Keep visible dialogue bubbles inside the camera viewport. Called after the
+## camera is positioned for the current frame; resets each bubble first so the
+## clamp is stateless and deterministic.
+func clamp_bubbles(camera: Camera3D, viewport_size: Vector2) -> void:
+	if camera == null or viewport_size.x <= 1.0 or viewport_size.y <= 1.0:
+		return
+	var margin: float = 16.0
+	for id in bubbles:
+		var label: Label3D = bubbles[id]
+		label.position = label.get_meta("base_position", Vector3(0, 2.2, 0))
+		label.scale = label.get_meta("base_scale", Vector3.ONE)
+		if not label.visible or label.text.is_empty():
+			continue
+		var bounds: Dictionary = _bubble_bounds(label, camera)
+		if bool(bounds.get("behind", true)):
+			continue
+		var available_w: float = maxf(32.0, viewport_size.x - margin * 2.0)
+		var width_px: float = float(bounds.max_x) - float(bounds.min_x)
+		if width_px > available_w:
+			var factor: float = clampf(available_w / width_px, 0.3, 1.0)
+			label.scale = label.get_meta("base_scale", Vector3.ONE) * factor
+			bounds = _bubble_bounds(label, camera)
+			if bool(bounds.get("behind", true)):
+				continue
+		var shift_x: float = 0.0
+		var shift_y: float = 0.0
+		if float(bounds.min_x) < margin:
+			shift_x = margin - float(bounds.min_x)
+		elif float(bounds.max_x) > viewport_size.x - margin:
+			shift_x = (viewport_size.x - margin) - float(bounds.max_x)
+		if float(bounds.min_y) < margin:
+			shift_y = margin - float(bounds.min_y)
+		elif float(bounds.max_y) > viewport_size.y - margin:
+			shift_y = (viewport_size.y - margin) - float(bounds.max_y)
+		if absf(shift_x) > 0.01 or absf(shift_y) > 0.01:
+			var target_screen: Vector2 = (bounds.center as Vector2) + Vector2(shift_x, shift_y)
+			label.global_position = camera.project_position(target_screen, float(bounds.depth))
+
 func advance(tick: int):
 	for id in mouths:
 		mouths[id].scale.y = 1.0 if mouth_custom.get(id, false) else 0.15

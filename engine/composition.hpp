@@ -68,16 +68,44 @@ inline void stabilize_cameras(std::vector<SceneSample>& frames,const std::vector
   }
  }
 }
-inline Vec3 compose_camera(Vec3 camera,Vec3 target,const std::vector<Prop>& props,const std::vector<NavObstacle>& obstacles){
- Vec3 best=compose_camera(camera,target,props);
- double score=obstruction_score(best,target,props,obstacles);
- for(double angle:{-0.35,0.35,-0.7,0.7}){
+inline double actor_obstruction_score(Vec3 camera,Vec3 target,const std::vector<ActorSample>& actors,const std::string& ignore_actor){
+ double score=0;
+ for(const auto& a:actors){
+  if(!a.visible)continue;
+  const bool is_subject=!ignore_actor.empty()&&a.id==ignore_actor;
+  double base_y=a.position.y+(a.downed?0.10:0.20);
+  double top_y=a.position.y+(a.downed?0.70:1.80);
+  Vec3 base{a.position.x,base_y,a.position.z};
+  Vec3 top{a.position.x,top_y,a.position.z};
+  if(!is_subject){
+   bool blocks=false;
+   for(double f:{0.0,0.5,1.0}){
+    Vec3 sample{a.position.x,base_y+(top_y-base_y)*f,a.position.z};
+    if(segment_distance_squared(camera,target,sample)<0.40*0.40){blocks=true;break;}
+   }
+   if(blocks)score+=30;
+  }
+  if(segment_distance_squared(base,top,camera)<1.35*1.35)score+=120;
+ }
+ return score;
+}
+inline double obstruction_score(Vec3 camera,Vec3 target,const std::vector<Prop>& props,const std::vector<NavObstacle>& obstacles,const std::vector<ActorSample>& actors,const std::string& ignore_actor){
+ return obstruction_score(camera,target,props,obstacles)+actor_obstruction_score(camera,target,actors,ignore_actor);
+}
+inline Vec3 compose_camera(Vec3 camera,Vec3 target,const std::vector<Prop>& props,const std::vector<NavObstacle>& obstacles,const std::vector<ActorSample>& actors,const std::string& ignore_actor){
+ Vec3 best=camera;
+ double score=obstruction_score(best,target,props,obstacles,actors,ignore_actor);
+ for(double angle:{-0.35,0.35,-0.7,0.7,-1.1,1.1}){
   double x=camera.x-target.x,z=camera.z-target.z;
   Vec3 candidate{target.x+x*std::cos(angle)+z*std::sin(angle),camera.y,target.z+z*std::cos(angle)-x*std::sin(angle)};
   if((candidate.z-target.z)*(camera.z-target.z)<0)continue;
-  double cost=obstruction_score(candidate,target,props,obstacles)+std::abs(angle);
+  double cost=obstruction_score(candidate,target,props,obstacles,actors,ignore_actor)+std::abs(angle);
   if(cost<score){score=cost;best=candidate;}
  }
  return best;
+}
+inline Vec3 compose_camera(Vec3 camera,Vec3 target,const std::vector<Prop>& props,const std::vector<NavObstacle>& obstacles){
+ const std::vector<ActorSample> actors;
+ return compose_camera(camera,target,props,obstacles,actors,std::string{});
 }
 }

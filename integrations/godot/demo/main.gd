@@ -247,6 +247,7 @@ func _process(_delta):
 		var owner_id: String = str(o.get("owner", ""))
 		mesh.visible = owner_id.is_empty() or bool(visible_actors.get(owner_id, true))
 	dialogue.advance(index)
+	dialogue.clamp_bubbles(camera, get_viewport().get_visible_rect().size)
 	for event in sfx_events:
 		if index == int(event.tick):
 			var sfx_player := AudioStreamPlayer.new()

@@ -74,6 +74,11 @@ inline std::vector<ShotIR> plan_shots(const MovieIR& movie,std::vector<DialogueC
   }
   out=std::move(split);
  }
+ // Auto-planned focused cuts between different subjects are hard cuts; a
+ // camera blend between two actors can sweep through another actor's body.
+ for(size_t i=1;i<out.size();++i){
+  if(out[i].kind!="wide"&&out[i-1].kind!="wide"&&out[i].actor!=out[i-1].actor)out[i].blend=0;
+ }
  return out;
 }
 }

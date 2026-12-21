@@ -371,11 +371,20 @@ public:
  shots=cineforge::plan_shots(m,cues);
  }
  cineforge::direct_shots(timeline,shots);
+ auto shot_subject=[&](unsigned tick)->std::string{
+  for(const auto& shot:shots)if(tick>=shot.begin&&tick<shot.end&&shot.kind!="wide")return shot.actor;
+  return {};
+ };
  if(!doc.has("shots")){
- for(auto& frame:timeline)frame.camera=cineforge::compose_camera(frame.camera,frame.target,stage.props,stage.obstacles);
+ for(unsigned t=0;t<timeline.size();++t){
+  auto& frame=timeline[t];
+  auto subject=shot_subject(t);
+  frame.camera=cineforge::compose_camera(frame.camera,frame.target,stage.props,stage.obstacles,timeline[t].actors,subject);
+ }
  }else{
  for(auto& shot:shots)if(shot.repair)for(unsigned t=shot.begin;t<shot.end&&t<timeline.size();++t){
-  auto& frame=timeline[t];frame.camera=cineforge::compose_camera(frame.camera,frame.target,stage.props,stage.obstacles);
+  auto& frame=timeline[t];auto subject=shot.kind!="wide"?shot.actor:std::string{};
+  frame.camera=cineforge::compose_camera(frame.camera,frame.target,stage.props,stage.obstacles,timeline[t].actors,subject);
  }
  }
  cineforge::stabilize_cameras(timeline,shots,2);

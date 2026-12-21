@@ -30,5 +30,20 @@ int main(){
  for(size_t i=0;i<frames.size();++i)if(frames[i].camera.x!=again[i].camera.x)return 10;
  try{stabilize_cameras(frames,{{0,8,"wide","",0}},2);return 11;}catch(const std::invalid_argument&){}
  try{stabilize_cameras(frames,shots,9);return 12;}catch(const std::invalid_argument&){}
+ // Actor-aware close-up repair: another visible actor blocking the line is avoided;
+ // the shot subject and hidden actors are ignored, and camera penetration is penalized.
+ std::vector<ActorSample> occluders(1);
+ occluders[0].id="blocker";occluders[0].visible=true;occluders[0].position={0,0,1.5};
+ Vec3 subject_camera{0,1.6,3.0},subject_target{0,1.55,0};
+ auto actor_clear=compose_camera(subject_camera,subject_target,{}, {}, occluders, "");
+ if(actor_obstruction_score(actor_clear,subject_target,occluders,"")>=actor_obstruction_score(subject_camera,subject_target,occluders,"")||actor_clear.z<0)return 13;
+ auto ignored=compose_camera(subject_camera,subject_target,{}, {}, occluders, "blocker");
+ if(distance_squared(ignored,subject_camera)!=0)return 14;
+ occluders[0].visible=false;
+ auto hidden=compose_camera(subject_camera,subject_target,{}, {}, occluders, "");
+ if(distance_squared(hidden,subject_camera)!=0)return 15;
+ Vec3 inside_actor{0,1.0,1.5};
+ occluders[0].visible=true;
+ if(actor_obstruction_score(inside_actor,subject_target,occluders,"")<100)return 16;
  return 0;
 }

@@ -50,6 +50,39 @@ func _run():
 		push_error("Dialogue face anchor, speech mouth or bubble failed")
 		quit(5)
 		return
+	# Dialogue bubbles are clamped inside the camera viewport for edge speakers.
+	var clamp_camera := Camera3D.new()
+	stage.add_child(clamp_camera)
+	clamp_camera.position = Vector3(0, 1.7, 2.2)
+	clamp_camera.look_at(Vector3(0, 1.1, 0))
+	clamp_camera.current = true
+	var edge_actor := Node3D.new()
+	stage.add_child(edge_actor)
+	edge_actor.position = Vector3(3.2, 0, 0)
+	var edge_dialogue = preload("res://dialogue.gd").new()
+	stage.add_child(edge_dialogue)
+	if not edge_dialogue.configure({"fps": 30, "ticks": 30, "dialogue_mode": "bubbles", "dialogue": [{"actor": "edge", "begin": 0, "end": 20, "text": "This bubble starts outside the right frame edge"}]}, [edge_actor], [{"id": "edge"}]):
+		push_error("Edge bubble configuration failed")
+		quit(38)
+		return
+	edge_dialogue.advance(5)
+	var edge_label: Label3D = edge_dialogue.bubbles["edge"]
+	var base_edge_world: Vector3 = edge_actor.to_global(edge_label.position)
+	edge_dialogue.clamp_bubbles(clamp_camera, Vector2(640, 360))
+	var edge_bounds: Dictionary = edge_dialogue._bubble_bounds(edge_label, clamp_camera)
+	if edge_label.global_position.is_equal_approx(base_edge_world) or bool(edge_bounds.get("behind", true)) \
+		or float(edge_bounds.min_x) < 15.0 or float(edge_bounds.max_x) > 625.0 \
+		or float(edge_bounds.min_y) < 15.0 or float(edge_bounds.max_y) > 345.0:
+		push_error("Dialogue bubble was not clamped inside the viewport")
+		quit(39)
+		return
+	var clamped_world: Vector3 = edge_label.global_position
+	edge_dialogue.advance(6)
+	edge_dialogue.clamp_bubbles(clamp_camera, Vector2(640, 360))
+	if not edge_label.global_position.is_equal_approx(clamped_world):
+		push_error("Bubble clamp state is unstable")
+		quit(40)
+		return
 	# Optional speech modes stay valid and no-audio dialogue remains supported.
 	for mode in ["both", "audio", "bubbles", "none"]:
 		var mode_actor := Node3D.new()
