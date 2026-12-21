@@ -6,9 +6,10 @@ param(
     [string]$Output,
     [switch]$PlanOnly,
     [switch]$SkipNativeBuild,
-    [ValidateSet("Local","ChatCompletions")][string]$Director = "Local",
+    [ValidateSet("Local","ChatCompletions","ActionFile")][string]$Director = "Local",
     [string]$DirectorEndpoint,
-    [string]$DirectorModel
+    [string]$DirectorModel,
+    [string]$DirectorFile
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -35,22 +36,34 @@ if (!$capabilities.actions -or !$capabilities.biomes -or !$capabilities.grammar_
 $promptFile = Join-Path $build "prompt.txt"
 $storyFile = Join-Path $build "story.json"
 $scriptText = $Prompt
-if ($Director -eq "ChatCompletions") {
-    if (!$DirectorModel -or !$DirectorEndpoint) { throw "Specify -DirectorModel and -DirectorEndpoint." }
-    $uri = [Uri]$DirectorEndpoint
-    if (!$uri.IsAbsoluteUri -or ($uri.Scheme -ne "https" -and !($uri.Scheme -eq "http" -and $uri.IsLoopback))) {
-        throw "Director endpoint must use HTTPS or loopback HTTP."
+if ($Director -eq "ActionFile") {
+    if (!$DirectorFile) { throw "Specify -DirectorFile for the ActionFile planner." }
+    $directorPath = (Resolve-Path -LiteralPath $DirectorFile).Path
+    $scriptText = [IO.File]::ReadAllText($directorPath, $utf8)
+    if ($scriptText.Length -gt 0 -and $scriptText[0] -eq [char]0xFEFF) { $scriptText = $scriptText.Substring(1) }
+    if ([string]::IsNullOrWhiteSpace($scriptText) -or $scriptText.Length -gt 16000) {
+        throw "DirectorFile must contain 1-16000 characters."
     }
-    $grammarText = ($capabilities.grammar_examples -join "`n")
-    $biomeText = ($capabilities.biomes -join ", ")
-    $weatherText = ($capabilities.weather -join ", ")
-    $instructions = @"
+}
+if ($Director -eq "ChatCompletions" -or $Director -eq "ActionFile") {
+    $headers = @{}
+    if ($Director -eq "ChatCompletions") {
+        if (!$DirectorModel -or !$DirectorEndpoint) { throw "Specify -DirectorModel and -DirectorEndpoint." }
+        $uri = [Uri]$DirectorEndpoint
+        if (!$uri.IsAbsoluteUri -or ($uri.Scheme -ne "https" -and !($uri.Scheme -eq "http" -and $uri.IsLoopback))) {
+            throw "Director endpoint must use HTTPS or loopback HTTP."
+        }
+        $grammarText = ($capabilities.grammar_examples -join "`n")
+        $biomeText = ($capabilities.biomes -join ", ")
+        $weatherText = ($capabilities.weather -join ", ")
+        $instructions = @"
 Translate the user's cinematic prompt into a constrained CineForge action script, not JSON or code.
 The engine supports voxel $biomeText stages, at most $($capabilities.max_actors) actors.
 Use Scene in village named haven at dusk. (or $biomeText; name optional; day, dawn, dusk, night; optional with $weatherText). A new location resets stage positions. Repeat the same name and biome to revisit its deterministic geometry and restore that location's previous actor positions, facing and dropped objects. Next scene inherits the current location and lighting.
 Declare named actors first, e.g. A zombie named Zed. A villager named Ada. Then declare objects before scene actions, e.g. An object named parcel near Ada. (near is optional).
 Use only sentence forms represented by these capability examples:
 $grammarText
+Compound clauses joined by commas, "and" or "then" are normalized into sequential beats. Common Markdown bullets/fences are stripped before validation.
 An actor whose first enter/leave sentence is enters starts offstage and must enter before acting; other declared actors start present. An absent actor must enter before acting or being targeted. Slides cross the stage from the named edge and must not cross another present actor. Re-entering restores saved location position and equipment.
 Objects stay where they are dropped when the story changes location, are omitted from scenes at other locations, and are restored on revisit. Only pickup/drop/give move ownership; held objects travel with their owner.
 After A falls the actor stays non-graphically downed and cannot move, jump, gesture or fight until a later A recovers.
@@ -60,26 +73,26 @@ One sentence per action, separate by periods or newlines. Use double quotes for 
 No markdown, commentary, additional prose or unlisted actions. Use character names consistently.
 Do not pretend to implement unavailable features. If a material part of the request requires other weapons, unsupported environments, special effects or other unavailable actions, return UNSUPPORTED followed by a plain reason.
 "@
-    $headers = @{}
-    if ($env:CINEFORGE_DIRECTOR_API_KEY) { $headers.Authorization = "Bearer $env:CINEFORGE_DIRECTOR_API_KEY" }
-    function Invoke-Director([array]$Messages) {
-        $body = @{
-            model = $DirectorModel
-            messages = $Messages
-            temperature = 0
-        } | ConvertTo-Json -Depth 8
-        $response = Invoke-RestMethod -Uri $uri -Method Post -Headers $headers -ContentType "application/json; charset=utf-8" -Body ($utf8.GetBytes($body)) -TimeoutSec 120
-        $text = [string]$response.choices[0].message.content
-        if ([string]::IsNullOrWhiteSpace($text)) { throw "Director returned no action script." }
-        if ($text.Length -gt 16000) { throw "Director response exceeds 16000 characters." }
-        return $text
+        if ($env:CINEFORGE_DIRECTOR_API_KEY) { $headers.Authorization = "Bearer $env:CINEFORGE_DIRECTOR_API_KEY" }
+        function Invoke-Director([array]$Messages) {
+            $body = @{
+                model = $DirectorModel
+                messages = $Messages
+                temperature = 0
+            } | ConvertTo-Json -Depth 8
+            $response = Invoke-RestMethod -Uri $uri -Method Post -Headers $headers -ContentType "application/json; charset=utf-8" -Body ($utf8.GetBytes($body)) -TimeoutSec 120
+            $text = [string]$response.choices[0].message.content
+            if ([string]::IsNullOrWhiteSpace($text)) { throw "Director returned no action script." }
+            if ($text.Length -gt 16000) { throw "Director response exceeds 16000 characters." }
+            return $text
+        }
+        $messages = @(
+            @{role="system";content=$instructions}
+            @{role="user";content="Duration: $Duration seconds. Story: $Prompt"}
+        )
+        $scriptText = Invoke-Director $messages
+        if ($scriptText.TrimStart().StartsWith("UNSUPPORTED", [StringComparison]::OrdinalIgnoreCase)) { throw $scriptText }
     }
-    $messages = @(
-        @{role="system";content=$instructions}
-        @{role="user";content="Duration: $Duration seconds. Story: $Prompt"}
-    )
-    $scriptText = Invoke-Director $messages
-    if ($scriptText.TrimStart().StartsWith("UNSUPPORTED", [StringComparison]::OrdinalIgnoreCase)) { throw $scriptText }
     [IO.File]::WriteAllText($promptFile,$scriptText,$utf8)
     $validationFile = Join-Path $build "validation.json"
     $valid = $false
@@ -95,7 +108,7 @@ Do not pretend to implement unavailable features. If a material part of the requ
         $validationExit = $LASTEXITCODE
         $report = Get-Content -Raw $validationFile | ConvertFrom-Json
         if ($validationExit -eq 0 -and $report.ok) { $valid = $true; break }
-        if ($attempt -eq 0) {
+        if ($Director -eq "ChatCompletions" -and $attempt -eq 0) {
             $repairMessages = $messages + @(
                 @{role="assistant";content=$scriptText}
                 @{role="user";content="The native validator rejected that action script with: $($report.error). Return ONLY a corrected constrained action script using the supported sentence forms, or UNSUPPORTED followed by a plain reason. Do not return JSON, code or commentary."}
@@ -107,7 +120,8 @@ Do not pretend to implement unavailable features. If a material part of the requ
     }
     if (!$valid) { throw "Director script validation failed: $($report.error)" }
     $scriptText = [IO.File]::ReadAllText($promptFile,$utf8)
-    Write-Host "Director action script: $promptFile"
+    if ($Director -eq "ChatCompletions") { Write-Host "Director action script: $promptFile" }
+    else { Write-Host "Action script: $promptFile" }
 } else {
     [IO.File]::WriteAllText($promptFile,$scriptText,$utf8)
 }

@@ -15,17 +15,79 @@ std::string lower(std::string s){
  for(char& c:s)if(c>='A'&&c<='Z')c=char(c-'A'+'a');
  return s;
 }
+std::string strip_script_markup(std::string line){
+ auto a=line.find_first_not_of(" \t\r\n");
+ if(a==std::string::npos)return {};
+ line=line.substr(a,line.find_last_not_of(" \t\r\n")-a+1);
+ if(line.starts_with("```")||line=="```")return {};
+ for(bool changed=true;changed;){
+  changed=false;
+  if(line.starts_with("- ")||line.starts_with("* ")||line.starts_with("+ ")){line.erase(0,2);changed=true;}
+  size_t digits=0;while(digits<line.size()&&std::isdigit(static_cast<unsigned char>(line[digits])))++digits;
+  if(digits>0&&digits+1<line.size()&&(line[digits]=='.'||line[digits]==')')&&line[digits+1]==' '){
+   line.erase(0,digits+2);changed=true;
+  }
+  line=trim(line);
+  if(line.size()>=4&&line.starts_with("**")&&line.ends_with("**")){line=line.substr(2,line.size()-4);changed=true;}
+  if(line.size()>=2&&line.front()=='`'&&line.back()=='`'){line=line.substr(1,line.size()-2);changed=true;}
+ }
+ return trim(line);
+}
+std::string strip_discourse(std::string part){
+ static constexpr std::string_view prefixes[]={"then, ","then ","and, ","and ","first, ","first ","next, ","next ",
+  "after that, ","after that ","finally, ","finally ","also, ","also ","lastly, ","lastly "};
+ part=trim(part);
+ for(bool changed=true;changed;){
+  changed=false;
+  auto low=lower(part);
+  if(low.starts_with("next scene"))break;
+  for(auto prefix:prefixes){
+   if(low.starts_with(prefix)){
+    part=trim(part.substr(prefix.size()));changed=true;break;
+   }
+  }
+ }
+ return part;
+}
+}
+std::string normalize_action_script(std::string_view input){
+ if(input.starts_with("\xef\xbb\xbf"))input.remove_prefix(3);
+ if(input.size()>16003)throw std::invalid_argument("prompt/duration bounds (2-300 seconds)");
+ std::string output;std::size_t pos=0;
+ while(pos<=input.size()){
+  auto end=input.find('\n',pos);
+  auto line=input.substr(pos,end==std::string_view::npos?std::string_view::npos:end-pos);
+  auto cleaned=strip_script_markup(std::string(line));
+  if(!cleaned.empty()){
+   // A single line may hold multiple bullet-free clauses; preserve the text.
+   output+=cleaned;output+='\n';
+  }
+  if(end==std::string_view::npos)break;
+  pos=end+1;
+ }
+ return output;
+}
+namespace {
 std::vector<std::string> clauses(std::string_view p){
+ auto normalized=normalize_action_script(p);
  std::vector<std::string> out; std::string part; bool quoted=false;
- for(char c:p){
-  if(c=='"')quoted=!quoted;
-  if(!quoted&&(c=='.'||c==';'||c=='\n'||c=='!'||c=='?')){
-   if(auto s=trim(part);!s.empty())out.push_back(s);
-   part.clear();
-  }else part+=c;
+ auto flush=[&](){
+  auto s=strip_discourse(part);
+  if(!s.empty())out.push_back(std::move(s));
+  part.clear();
+ };
+ for(std::size_t i=0;i<normalized.size();){
+  char c=normalized[i];
+  if(c=='"'){quoted=!quoted;part+=c;++i;continue;}
+  if(!quoted){
+   if(c=='.'||c==';'||c=='\n'||c=='!'||c=='?'||c==','){flush();++i;continue;}
+   if(normalized.compare(i,5," and ")==0){flush();i+=5;continue;}
+   if(normalized.compare(i,6," then ")==0){flush();i+=6;continue;}
+  }
+  part+=c;++i;
  }
  if(quoted)throw std::invalid_argument("unclosed dialogue quote");
- if(auto s=trim(part);!s.empty())out.push_back(s);
+ flush();
  if(out.empty()||out.size()>128)throw std::invalid_argument("expected 1-128 clauses");
  return out;
 }
@@ -101,7 +163,7 @@ Parsed parse(std::string_view prompt){
   }
   Beat b;
   bool recognized=false;
-  for(auto verb:{" says "," approaches "," meets "," faces "," looks "," strikes "," blocks "," dodges "," draws "," walks "," runs "," jumps"," falls"," recovers"," waves"," waits"," nods"," shakes head"," enters "," leaves "," picks up "," drops "," gives "}){
+  for(auto verb:{" says "," approaches "," meets "," faces "," looks "," strikes "," blocks "," dodges "," draws "," walks "," runs "," jumps"," falls"," recovers"," waves"," waits"," nods"," shakes head"," shakes her head"," enters "," leaves "," picks up "," takes "," drops "," gives "}){
    auto at=s.find(verb);if(at==std::string::npos)continue;
    b.actor=reference(s.substr(0,at));b.verb=trim(verb);
    auto tail=trim(original.substr(at+std::char_traits<char>::length(verb)));
@@ -126,14 +188,16 @@ Parsed parse(std::string_view prompt){
     if(lower(tail)!="sword"&&lower(tail)!="a sword")throw std::invalid_argument("draws requires sword");
    }else if(b.verb=="walks"||b.verb=="runs"){
     b.target=lower(tail);
+    if(b.target=="to the left")b.target="left";
+    else if(b.target=="to the right")b.target="right";
     if(b.target!="left"&&b.target!="right")throw std::invalid_argument(b.verb+" requires left or right");
-   }else if(b.verb=="nods"||b.verb=="shakes head"){
+   }else if(b.verb=="nods"||b.verb=="shakes head"||b.verb=="shakes her head"){
     if(!tail.empty())throw std::invalid_argument("unexpected words after "+b.verb);
    }else if(b.verb=="enters"||b.verb=="leaves"){
     b.target=lower(tail);
     if(!b.target.empty()&&b.target!="left"&&b.target!="right")
      throw std::invalid_argument(b.verb+" accepts left, right or nothing");
-   }else if(b.verb=="picks up"||b.verb=="drops"){
+   }else if(b.verb=="picks up"||b.verb=="takes"||b.verb=="drops"){
     b.target=actor_id(tail);
    }else if(b.verb=="gives"){
     auto lowerTail=lower(tail);
@@ -311,7 +375,7 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
    }
    else if(beat.verb=="waves")action("wave",beat.actor,cursor,end,{0,0,0});
    else if(beat.verb=="nods")action("nod",beat.actor,cursor,cursor+std::min(span,60u),{1,0,0});
-   else if(beat.verb=="shakes head")action("shake",beat.actor,cursor,cursor+std::min(span,60u),{1,0,0});
+   else if(beat.verb=="shakes head"||beat.verb=="shakes her head")action("shake",beat.actor,cursor,cursor+std::min(span,60u),{1,0,0});
    else if(beat.verb=="jumps")action("jump",beat.actor,cursor,cursor+short_span(30),{0,0,0});
    else if(beat.verb=="falls"){
     action("fall",beat.actor,cursor,cursor+short_span(24),{0,0,0});downed[beat.actor]=true;
@@ -351,10 +415,10 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
     face(beat.actor,cursor,end,std::atan2(q.x-pos.x,q.z-pos.z));
     if(beat.verb=="meets")face(beat.target,cursor,end,std::atan2(q.x-positions.at(beat.target).x,0.0));
     action(beat.verb=="runs"?"run":"move",beat.actor,cursor,end,q);pos=q;
-   }else if(beat.verb=="picks up"||beat.verb=="drops"||beat.verb=="gives"){
+   }else if(beat.verb=="picks up"||beat.verb=="takes"||beat.verb=="drops"||beat.verb=="gives"){
     if(!sceneObjectIds.count(beat.target))throw std::invalid_argument("object is not in this scene: "+beat.target);
     if(beat.verb=="gives")requireTarget(beat.recipient);
-    std::string kind=beat.verb=="picks up"?"pickup":beat.verb=="drops"?"drop":"exchange";
+    std::string kind=(beat.verb=="picks up"||beat.verb=="takes")?"pickup":beat.verb=="drops"?"drop":"exchange";
     scene.object_events.push_back({cursor,kind,beat.target,beat.actor,beat.verb=="gives"?beat.recipient:std::string{}});
    }
    cursor=end;

@@ -25,4 +25,5 @@ struct TextStory {
 };
 TextStory plan_text(std::string_view prompt, unsigned duration_seconds);
 std::string story_json(const TextStory& story);
+std::string normalize_action_script(std::string_view input);
 }

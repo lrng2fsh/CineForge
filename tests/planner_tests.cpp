@@ -15,6 +15,9 @@ int main(){
   check(std::find(caps.actions.begin(),caps.actions.end(),"exit")!=caps.actions.end(),"manifest exit action");
   check(std::find(caps.biomes.begin(),caps.biomes.end(),"desert")!=caps.biomes.end(),"manifest desert biome");
   check(std::find(caps.weather.begin(),caps.weather.end(),"rain")!=caps.weather.end(),"manifest rain weather");
+  check(std::find(caps.planners.begin(),caps.planners.end(),"chat-completions")!=caps.planners.end(),"manifest chat planner");
+  check(std::find(caps.planners.begin(),caps.planners.end(),"action-file")!=caps.planners.end(),"manifest action-file planner");
+  check(caps.normalizer=="cineforge.script-normalizer.v1","manifest normalizer version");
   check(!caps.grammar_examples.empty(),"manifest grammar examples");
   auto manifest=parse_json(capabilities_json());
   check(manifest.at("schema").text==caps.schema&&manifest.at("max_actors").text=="8","manifest JSON");
@@ -36,6 +39,23 @@ int main(){
   auto resolved=parse_json(resolve_story_json(story_json(story)));
   check(resolved.at("schema").text=="cineforge.story.v1"&&resolved.at("scenes").items[0].at("world").at("weather").text=="rain","resolved schema preservation");
   try{resolve_story_json(R"({"schema":"cineforge.story.v999","scenes":[{"id":"x","location":"park","version":1,"fps":30,"ticks":30,"actors":[{"id":"a","start":[0,0,0]}],"actions":[]}]})");throw std::runtime_error("wrong story schema accepted");}catch(const std::invalid_argument&){}
+  // Script normalization strips common planner formatting and decomposes compound clauses.
+  auto cleaned=normalize_action_script("```text\n- Ada waves.\n1. Then Ben nods.\n```\n**Ada waits.**\n");
+  check(cleaned.find("- ") == std::string::npos && cleaned.find("```") == std::string::npos, "markdown normalization");
+  auto compound=plan_text("Scene in desert named dunes at dusk.\n- A hero named Ada and a villager named Ben.\n1. Ada waves and Ben nods.\n2. Then Ada shakes her head, then Ben walks to the right.",10);
+  check(compound.scenes.size()==1&&compound.scenes[0].movie.actors.size()==2,"compound declarations");
+  auto hasKind=[&](const TextScene& scene,const std::string& kind){
+   return std::any_of(scene.actions.begin(),scene.actions.end(),[&](const ActionIR& a){return a.kind==kind;});
+  };
+  check(hasKind(compound.scenes[0],"wave")&&hasKind(compound.scenes[0],"nod")&&hasKind(compound.scenes[0],"shake")&&hasKind(compound.scenes[0],"move"),"compound beat decomposition");
+  auto objectAlias=plan_text("An object named parcel near Ada. Ada takes the parcel. Ada drops the parcel.",8);
+  check(objectAlias.scenes[0].object_events.size()==2&&objectAlias.scenes[0].object_events[0].kind=="pickup"&&objectAlias.scenes[0].object_events[1].kind=="drop","takes/drops aliases");
+  auto longForm=plan_text("Scene in village named haven at dusk. A hero named Ada. A villager named Ben. An object named parcel near Ada. Ada takes parcel. Ada meets Ben. Ada gives parcel to Ben. Ada waves and Ben nods. Ben shakes her head. Scene in desert named dunes at night with rain. Ada waves. Ben nods. Scene in forest at dawn. Ada walks left and Ben runs right. Ada looks happy and Ben looks worried.",30);
+  check(longForm.scenes.size()==3,"long-form scene decomposition");
+  unsigned longFrames=0;
+  for(auto& scene:longForm.scenes){validate(scene.movie);longFrames+=scene.movie.ticks+1;}
+  check(longFrames==900,"long-form exact frame budget");
+  check(story_json(longForm).find("\"weather\":\"rain\"")!=std::string::npos,"long-form weather schema");
   std::cout<<"planner tests passed\n";return 0;
  }catch(const std::exception& e){std::cerr<<"planner tests failed: "<<e.what()<<'\n';return 1;}
 }

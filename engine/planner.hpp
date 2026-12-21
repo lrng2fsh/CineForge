@@ -15,12 +15,14 @@ struct PlannerCapabilities {
  std::vector<std::string> biomes,times,weather;
  std::vector<std::string> object_events{"pickup","drop","exchange"};
  std::vector<std::string> dialogue_modes{"both","audio","bubbles","none"};
+ std::vector<std::string> planners{"local","chat-completions","action-file"};
+ std::string normalizer="cineforge.script-normalizer.v1";
  std::vector<std::string> grammar_examples{
   "Scene in village named haven at dusk.","A zombie named Zed.","A villager named Ada.","An object named parcel near Ada.",
   "Ada meets Ben.","Ada approaches Ben.","Ada faces Ben.","Ada walks left.","Ada runs right.",
   "Ada jumps.","Ada falls.","Ada recovers.","Ada waves.","Ada nods.","Ada shakes head.","Ada waits.",
   "Ada says \"Hello!\".","Next scene.","Ada draws a sword.","Ada strikes Ben.","Ada blocks Ben.","Ada dodges Ben.",
-  "Ada enters left.","Ada leaves right.","Ada picks up parcel.","Ada drops parcel.","Ada gives parcel to Ben."
+  "Ada enters left.","Ada leaves right.","Ada picks up parcel.","Ada takes parcel.","Ada drops parcel.","Ada gives parcel to Ben."
  };
  unsigned max_actors=8,max_clauses=128,min_duration_seconds=2,max_duration_seconds=300;
 };
@@ -47,6 +49,8 @@ inline Json capability_manifest_json_value(const PlannerCapabilities& c){
  out.set("weather",string_array(c.weather));
  out.set("object_events",string_array(c.object_events));
  out.set("dialogue_modes",string_array(c.dialogue_modes));
+ out.set("planners",string_array(c.planners));
+ out.set("normalizer",Json::string_value(c.normalizer));
  out.set("grammar_examples",string_array(c.grammar_examples));
  out.set("max_actors",Json::number(c.max_actors));
  out.set("max_clauses",Json::number(c.max_clauses));

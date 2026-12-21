@@ -186,7 +186,8 @@ public:
    out["schema"]=String(c.schema.c_str());out["story_schema"]=String(c.story_schema.c_str());
    out["actions"]=strings(c.actions);out["biomes"]=strings(c.biomes);out["times"]=strings(c.times);
    out["weather"]=strings(c.weather);out["object_events"]=strings(c.object_events);
-   out["dialogue_modes"]=strings(c.dialogue_modes);out["grammar_examples"]=strings(c.grammar_examples);
+   out["dialogue_modes"]=strings(c.dialogue_modes);out["planners"]=strings(c.planners);
+   out["normalizer"]=String(c.normalizer.c_str());out["grammar_examples"]=strings(c.grammar_examples);
    out["max_actors"]=static_cast<int64_t>(c.max_actors);out["max_clauses"]=static_cast<int64_t>(c.max_clauses);
    out["min_duration_seconds"]=static_cast<int64_t>(c.min_duration_seconds);
    out["max_duration_seconds"]=static_cast<int64_t>(c.max_duration_seconds);
