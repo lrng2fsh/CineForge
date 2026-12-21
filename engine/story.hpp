@@ -6,7 +6,7 @@ struct StoryScene { std::string id,location; MovieIR movie; std::vector<ObjectIR
 struct StoryClip { std::string id,location; std::vector<SceneSample> frames; std::vector<std::vector<ObjectSample>> objects; };
 struct StorySpot { Vec3 position{0,0,0}; double yaw=0; };
 struct StoryActorState {
- bool seen=false,zombie=false,sword=false,downed=false;
+ bool seen=false,zombie=false,sword=false,downed=false,visible=true;
  std::map<std::string,StorySpot> spots;
 };
 struct StoryObjectState {
@@ -20,9 +20,17 @@ struct StoryContinuity {
 };
 inline void apply_story_actor_state(StoryContinuity& continuity,const std::string& location,MovieIR& movie){
  if(movie.actors.size()>64)throw std::invalid_argument("actor bounds");
+ std::map<std::string,std::pair<unsigned,std::string>> firstPresence;
+ for(auto& event:movie.presence){
+  auto found=firstPresence.find(event.actor);
+  if(found==firstPresence.end()||event.begin<found->second.first)firstPresence[event.actor]={event.begin,event.kind};
+ }
  for(auto& actor:movie.actors){
   auto& state=continuity.actors[actor.id];
+  bool firstEnter=firstPresence.count(actor.id)&&firstPresence.at(actor.id).second=="enter";
   if(state.seen){
+   if(!state.visible&&!firstEnter)throw std::invalid_argument("hidden actor requires enter action: "+actor.id);
+   if(state.visible&&firstEnter)throw std::invalid_argument("present actor requires exit before enter: "+actor.id);
    actor.sword=state.sword;
    actor.downed=state.downed;
    actor.zombie=state.zombie;
@@ -74,6 +82,7 @@ inline void commit_story_actor_state(StoryContinuity& continuity,const std::stri
   state.sword=actor.sword;
   state.downed=actor.downed;
   state.zombie=actor.zombie;
+  state.visible=actor.visible;
   state.spots[location]={actor.position,actor.yaw};
  }
 }

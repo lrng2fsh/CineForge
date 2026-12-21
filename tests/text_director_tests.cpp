@@ -51,6 +51,28 @@ int main(){try{
  auto resolvedObject=parse_json(resolve_story_json(objectJson));
  check(std::abs(json_number(resolvedObject.at("scenes").items[3].at("objects").items[0].at("position").items[0],"x")-1.0)<1e-6,"resolver agrees with planner object revisit");
  check(std::abs(json_number(resolvedObject.at("scenes").items[3].at("actors").items[0].at("start").items[0],"x")+0.2)<1e-6,"resolver agrees with planner actor revisit");
+ // Mid-scene cast presence: absence before enter, exit completion, revisit re-entry and resolver agreement.
+ auto entryStory=plan_text(R"(Scene in village named haven. A hero named Ada. A villager named Ben. Ben waves. Ada enters left. Ada waves. Scene in river. Ada leaves left. Ben waves. Scene in village named haven. Ben waves. Ada enters left. Ada waves.)",12);
+ check(entryStory.scenes.size()==3,"presence scene count");
+ auto hasAction=[](const TextScene& scene,const std::string& kind,const std::string& actor,const std::string& target){
+  return std::any_of(scene.actions.begin(),scene.actions.end(),[&](const ActionIR& a){return a.kind==kind&&a.actor==actor&&a.target==target;});
+ };
+ check(hasAction(entryStory.scenes[0],"enter","ada","left"),"planner enter action");
+ check(hasAction(entryStory.scenes[1],"exit","ada","left"),"planner exit action");
+ check(hasAction(entryStory.scenes[2],"enter","ada","left"),"planner revisit enter action");
+ auto entryFrames0=compile_movie(entryStory.scenes[0].movie);
+ check(!entryFrames0.front().actors[0].visible&&entryFrames0[50].actors[0].visible&&entryFrames0[50].actors[0].presence_x<0.0,"planner entry visibility");
+ auto entryFrames1=compile_movie(entryStory.scenes[1].movie);
+ check(entryFrames1.front().actors[0].visible&&entryFrames1[22].actors[0].presence_x<-0.5&&!entryFrames1.back().actors[0].visible,"planner exit visibility");
+ auto entryFrames2=compile_movie(entryStory.scenes[2].movie);
+ check(!entryFrames2.front().actors[0].visible&&entryFrames2[60].actors[0].visible&&entryFrames2[60].actors[0].presence_x<0.0,"planner revisit re-entry visibility");
+ auto entryResolved=parse_json(resolve_story_json(story_json(entryStory)));
+ check(entryResolved.at("scenes").items.size()==3&&entryResolved.at("scenes").items[2].at("actions").items.size()>0,"resolver accepted presence story");
+ rejects([]{plan_text("A hero named Ada. Ada waves. Ada enters left.",8);});
+ rejects([]{plan_text("A hero named Ada. Ada enters left. Ada enters right.",8);});
+ rejects([]{plan_text("A hero named Ada. A villager named Ben. Ada enters left. Ben leaves. Ada faces Ben.",8);});
+ rejects([]{plan_text("A hero named Ada. A villager named Ben. Ada leaves right. Ben waves.",8);});
+ rejects([]{plan_text("A hero named Ada. Ada enters left. Ada leaves up.",8);});
  rejects([]{plan_text("A hero named Ada. An object named box near Ada. An object named box near Ada. Ada waves.",8);});
  rejects([]{plan_text("A hero named Ada. Ada waves. An object named box near Ada. Ada picks up box.",8);});
  rejects([]{plan_text("A hero named Ada. An object named box near Ada. Ada waves. Scene in river. Ada drops box.",8);});

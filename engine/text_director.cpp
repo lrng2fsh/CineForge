@@ -93,7 +93,7 @@ Parsed parse(std::string_view prompt){
   }
   Beat b;
   bool recognized=false;
-  for(auto verb:{" says "," approaches "," meets "," faces "," looks "," strikes "," blocks "," dodges "," draws "," walks "," runs "," jumps"," falls"," recovers"," waves"," waits"," picks up "," drops "," gives "}){
+  for(auto verb:{" says "," approaches "," meets "," faces "," looks "," strikes "," blocks "," dodges "," draws "," walks "," runs "," jumps"," falls"," recovers"," waves"," waits"," enters "," leaves "," picks up "," drops "," gives "}){
    auto at=s.find(verb);if(at==std::string::npos)continue;
    b.actor=reference(s.substr(0,at));b.verb=trim(verb);
    auto tail=trim(original.substr(at+std::char_traits<char>::length(verb)));
@@ -119,6 +119,10 @@ Parsed parse(std::string_view prompt){
    }else if(b.verb=="walks"||b.verb=="runs"){
     b.target=lower(tail);
     if(b.target!="left"&&b.target!="right")throw std::invalid_argument(b.verb+" requires left or right");
+   }else if(b.verb=="enters"||b.verb=="leaves"){
+    b.target=lower(tail);
+    if(!b.target.empty()&&b.target!="left"&&b.target!="right")
+     throw std::invalid_argument(b.verb+" accepts left, right or nothing");
    }else if(b.verb=="picks up"||b.verb=="drops"){
     b.target=actor_id(tail);
    }else if(b.verb=="gives"){
@@ -186,10 +190,18 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
  std::map<std::string,bool> swords,downed;
  struct ObjectPlan { std::string id,owner,location; Vec3 position{0,0,0}; bool known=false; };
  std::map<std::string,ObjectPlan> objectStates;
+ std::map<std::string,bool> present,presenceInitialized;
  for(size_t i=0;i<p.cast.size();++i){
   auto& a=p.cast[i];
   cast_registry.add(a.id,appearance(a,i));
-  swords[a.id]=false;downed[a.id]=false;
+  swords[a.id]=false;downed[a.id]=false;present[a.id]=true;
+ }
+ for(auto& spec:p.scenes)for(auto& beat:spec.beats){
+  if(beat.verb!="enters"&&beat.verb!="leaves")continue;
+  if(!presenceInitialized.count(beat.actor)){
+   presenceInitialized[beat.actor]=true;
+   present[beat.actor]=(beat.verb=="leaves");
+  }
  }
  story.appearances=cast_registry.all();
  for(auto& spec:p.scenes){
@@ -203,8 +215,11 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
    if(locPositions.count(a.id)){positions[a.id]=locPositions.at(a.id);yaws[a.id]=locYaws.at(a.id);}
    else{positions[a.id]={(double(i)-double(p.cast.size()-1)/2.0)*2.0,0,0};yaws[a.id]=0;}
   }
+  std::set<std::string> sceneActive;
+  for(auto& a:p.cast)if(present.at(a.id))sceneActive.insert(a.id);
+  for(auto& beat:spec.beats)if(beat.verb=="enters")sceneActive.insert(beat.actor);
   Navigator nav(generate_stage(spec.world).obstacles);
-  for(auto& a:p.cast)scene.movie.actors.push_back({a.id,positions.at(a.id),swords.at(a.id),a.role=="zombie",downed.at(a.id),a.role});
+  for(auto& a:p.cast)if(sceneActive.count(a.id))scene.movie.actors.push_back({a.id,positions.at(a.id),swords.at(a.id),a.role=="zombie",downed.at(a.id),a.role});
   std::set<std::string> sceneObjectIds;
   for(auto& decl:spec.objects){
    Vec3 pos{0,0.15,0};
@@ -218,7 +233,8 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
   }
   for(auto& [id,state]:objectStates){
    if(sceneObjectIds.count(id))continue;
-   if(!state.owner.empty()||state.location==spec.location){
+   bool include=state.owner.empty()?state.location==spec.location:sceneActive.count(state.owner)>0;
+   if(include){
     scene.objects.push_back({id,state.position,state.owner});
     sceneObjectIds.insert(id);
    }
@@ -232,17 +248,53 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
   auto face=[&](const std::string& actor,unsigned begin,unsigned end,double yaw){
    action("face",actor,begin,end,{yaw,0,0});yaws[actor]=yaw;
   };
-  auto initial_yaws=yaws;
+  std::map<std::string,double> initial_yaws;
+  for(auto& id:sceneActive)initial_yaws[id]=yaws.at(id);
+  auto edgeSide=[&](const std::string& actor,const std::string& edge){
+   if(edge=="left"||edge=="right")return edge;
+   return positions.at(actor).x<=0.0?std::string("left"):std::string("right");
+  };
   for(auto& beat:spec.beats){
    unsigned span=remaining/beats_left;remaining-=span;--beats_left;
    unsigned end=cursor+span;auto& pos=positions.at(beat.actor);
    if(downed.at(beat.actor)&&beat.verb!="says"&&beat.verb!="waits"&&beat.verb!="recovers"&&beat.verb!="looks")
     throw std::invalid_argument("downed actor requires recovers before action: "+beat.actor);
    auto short_span=[&](unsigned cap){unsigned d=std::min(span,cap);return d<6?span:d;};
+   auto checkSlide=[&](const std::string& edge){
+    double to=pos.x+(edge=="left"?-4.0:4.0);
+    for(auto& [id,other]:positions)if(id!=beat.actor&&present.at(id)){
+     if(other.x>=std::min(pos.x,to)-0.5&&other.x<=std::max(pos.x,to)+0.5&&std::abs(other.z-pos.z)<0.6)
+      throw std::invalid_argument("presence slide crosses another actor: "+id);
+    }
+   };
+   if(beat.verb=="enters"){
+    if(present.at(beat.actor))throw std::invalid_argument("actor already present: "+beat.actor);
+    auto edge=edgeSide(beat.actor,beat.target);
+    checkSlide(edge);
+    double yaw=edge=="left"?1.5707963267948966:-1.5707963267948966;
+    action("enter",beat.actor,cursor,end,{0,0,0},edge);
+    face(beat.actor,cursor,end,yaw);
+    present[beat.actor]=true;
+    cursor=end;continue;
+   }
+   if(beat.verb=="leaves"){
+    if(!present.at(beat.actor))throw std::invalid_argument("actor is not present: "+beat.actor);
+    auto edge=edgeSide(beat.actor,beat.target);
+    checkSlide(edge);
+    double yaw=edge=="left"?-1.5707963267948966:1.5707963267948966;
+    action("exit",beat.actor,cursor,end,{0,0,0},edge);
+    face(beat.actor,cursor,end,yaw);
+    present[beat.actor]=false;
+    cursor=end;continue;
+   }
+   if(!present.at(beat.actor))throw std::invalid_argument("absent actor requires enters before action: "+beat.actor);
+   auto requireTarget=[&](const std::string& id){
+    if(!present.at(id))throw std::invalid_argument("absent actor cannot be targeted: "+id);
+   };
    if(beat.verb=="says")scene.dialogue.push_back({{cursor,end,beat.actor},beat.line});
    else if(beat.verb=="looks"){
     if(beat.expression)action("expression",beat.actor,cursor,end,{1,0,0},beat.target);
-    else action("gaze",beat.actor,cursor,end,{0,0,0},beat.target);
+    else{requireTarget(beat.target);action("gaze",beat.actor,cursor,end,{0,0,0},beat.target);}
    }
    else if(beat.verb=="waves")action("wave",beat.actor,cursor,end,{0,0,0});
    else if(beat.verb=="jumps")action("jump",beat.actor,cursor,cursor+short_span(30),{0,0,0});
@@ -252,11 +304,13 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
     if(!downed.at(beat.actor))throw std::invalid_argument("recovers requires a downed actor");
     action("recover",beat.actor,cursor,cursor+short_span(24),{0,0,0});downed[beat.actor]=false;
    }else if(beat.verb=="faces"){
+    requireTarget(beat.target);
     auto q=positions.at(beat.target);face(beat.actor,cursor,end,std::atan2(q.x-pos.x,q.z-pos.z));
    }else if(beat.verb=="draws"){
     if(swords.at(beat.actor))throw std::invalid_argument("sword already drawn");
     action("draw_sword",beat.actor,cursor,std::min(end,cursor+30),{0,0,0});swords[beat.actor]=true;
    }else if(beat.verb=="strikes"||beat.verb=="blocks"||beat.verb=="dodges"){
+    requireTarget(beat.target);
     auto q=positions.at(beat.target);
     face(beat.actor,cursor,end,std::atan2(q.x-pos.x,q.z-pos.z));
     face(beat.target,cursor,end,std::atan2(pos.x-q.x,pos.z-q.z));
@@ -268,12 +322,13 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
      double step=beat.verb=="runs"?2.0:1.5;
      q.x+=beat.target=="left"?-step:step;
     }else{
+     requireTarget(beat.target);
      auto target=positions.at(beat.target);double d=target.x-pos.x;
      if(std::abs(d)<1.2)throw std::invalid_argument("actors already touching or too close to approach");
      q.x=target.x-(d>0?1.2:-1.2);
     }
     if(std::abs(q.x)>6)throw std::invalid_argument("movement exceeds central stage");
-    for(auto& [id,other]:positions)if(id!=beat.actor){
+    for(auto& [id,other]:positions)if(id!=beat.actor&&present.at(id)){
      if(other.x>=std::min(pos.x,q.x)-0.8&&other.x<=std::max(pos.x,q.x)+0.8)
       throw std::invalid_argument("movement crosses another actor: "+id);
     }
@@ -283,6 +338,7 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
     action(beat.verb=="runs"?"run":"move",beat.actor,cursor,end,q);pos=q;
    }else if(beat.verb=="picks up"||beat.verb=="drops"||beat.verb=="gives"){
     if(!sceneObjectIds.count(beat.target))throw std::invalid_argument("object is not in this scene: "+beat.target);
+    if(beat.verb=="gives")requireTarget(beat.recipient);
     std::string kind=beat.verb=="picks up"?"pickup":beat.verb=="drops"?"drop":"exchange";
     scene.object_events.push_back({cursor,kind,beat.target,beat.actor,beat.verb=="gives"?beat.recipient:std::string{}});
    }
@@ -304,8 +360,7 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
    }
   }
   for(auto& a:scene.movie.actors)if(!nav.clear(a.start,a.start))throw std::invalid_argument("blocked actor start");
-  for(auto& [id,pos]:positions)locPositions[id]=pos;
-  for(auto& [id,yaw]:yaws)locYaws[id]=yaw;
+  for(auto& id:sceneActive){locPositions[id]=positions.at(id);locYaws[id]=yaws.at(id);}
   std::vector<DialogueCue> cues;
   for(auto& l:scene.dialogue)cues.push_back(l.cue);
   (void)plan_shots(scene.movie,cues);

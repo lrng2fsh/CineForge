@@ -34,7 +34,9 @@ Use only these sentence forms (A/B are single-word actor names or roles):
 A meets B. A approaches B. A faces B. A walks left. A walks right. A runs left. A runs right.
 A jumps. A falls. A recovers. A waves. A waits. A says "dialogue". Next scene.
 A draws a sword. A strikes B. A blocks B. A dodges B.
+A enters left. A enters right. A leaves left. A leaves right.
 An object named X near A. A picks up X. A drops X. A gives X to B.
+An actor whose first enter/leave sentence is enters starts offstage and must enter before acting; other declared actors start present. An absent actor must enter before acting or being targeted. Slides cross the stage from the named edge and must not cross another present actor. Re-entering restores saved location position and equipment.
 Objects stay where they are dropped when the story changes location, are omitted from scenes at other locations, and are restored on revisit. Only pickup/drop/give move ownership; held objects travel with their owner.
 After A falls the actor stays non-graphically downed and cannot move, jump, gesture or fight until a later A recovers.
 For combat, first arrange A meets B so they are close. A blocks B or A dodges B means B attacks and A defends in the same beat.

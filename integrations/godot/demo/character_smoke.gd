@@ -150,6 +150,21 @@ func _run():
 		or absf(float(dropped_frames[30]["objects"][0]["position"].x) - 2.0) > 0.01:
 		_fail(19, "Dropped object did not restore world position")
 		return
+	var presence_scene := {
+		"version": 1, "fps": 30, "ticks": 30,
+		"actors": [{"id": "a", "start": [0, 0, 0]}],
+		"actions": [
+			{"kind": "enter", "actor": "a", "begin": 5, "end": 20, "destination": [0, 0, 0], "target": "left"},
+			{"kind": "wave", "actor": "a", "begin": 20, "end": 30, "destination": [0, 0, 0]}
+		]
+	}
+	var presence_frames: Array = bridge.compile_scene(presence_scene)
+	if presence_frames.size() != 31 or bool(presence_frames[0]["actors"][0].get("visible", true)) \
+		or not bool(presence_frames[10]["actors"][0].get("visible", false)) \
+		or float(presence_frames[10]["actors"][0].get("presence_x", 0.0)) > -0.5 \
+		or absf(float(presence_frames[20]["actors"][0].get("presence_x", 1.0))) > 0.001:
+		_fail(20, "Presence visibility or entry slide metadata invalid")
+		return
 	# Actual actor construction attaches accessories to the head or torso root.
 	var builder = preload("res://main.gd").new()
 	var stage := Node3D.new()

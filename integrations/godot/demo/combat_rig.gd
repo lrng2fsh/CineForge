@@ -118,6 +118,8 @@ func apply_face_channels(actor: Node3D, pose: Dictionary) -> void:
 ## all mapped joints from absolute values, so nothing accumulates across renders.
 func apply_pose_channels(actor: Node3D, limbs: Array, sword: Node3D, sample: Dictionary, pose: Dictionary) -> void:
 	var yaw: float = float(pose.get("yaw", sample.get("yaw", 0.0)))
+	actor.visible = bool(sample.get("visible", true))
+	var presence_x: float = float(sample.get("presence_x", 0.0))
 	var offset := Vector3(float(pose.get("root_x", 0.0)), float(pose.get("root_y", 0.0)), float(pose.get("root_z", 0.0)))
 	var rig: Dictionary = actor.get_meta("role_contract", {})
 	var yaw_limit: float = clampf(float(rig.get("head_yaw_limit", 1.1)), 0.0, 1.1)
@@ -127,7 +129,7 @@ func apply_pose_channels(actor: Node3D, limbs: Array, sword: Node3D, sample: Dic
 	if not bool(sample.get("downed", false)):
 		var torso_limit: float = clampf(float(rig.get("torso_pitch_limit", 0.35)), 0.0, 0.35)
 		torso_pitch = clampf(torso_pitch, -torso_limit, torso_limit)
-	actor.position = Vector3(sample.position) + Basis(Vector3.UP, yaw) * offset
+	actor.position = Vector3(sample.position) + Vector3(presence_x, 0.0, 0.0) + Basis(Vector3.UP, yaw) * offset
 	actor.rotation = Vector3(torso_pitch, yaw + float(pose.get("torso_yaw", 0.0)), float(pose.get("torso_roll", 0.0)))
 	if actor.has_meta("head_pivot"):
 		var head_pivot: Node3D = actor.get_meta("head_pivot")
@@ -156,7 +158,8 @@ func apply(actor: Node3D, limbs: Array, sword: Node3D, sample: Dictionary) -> vo
 	var dodge: float = float(sample.get("dodge", 0.0))
 	var reaction: float = float(sample.get("reaction", 0.0))
 	var draw: float = float(sample.get("draw", 0.0))
-	actor.position = sample.position
+	actor.visible = bool(sample.get("visible", true))
+	actor.position = Vector3(sample.position) + Vector3(float(sample.get("presence_x", 0.0)), 0.0, 0.0)
 	actor.rotation = Vector3(0, float(sample.yaw), 0)
 	if actor.has_meta("head_pivot"):
 		var head_pivot: Node3D = actor.get_meta("head_pivot")

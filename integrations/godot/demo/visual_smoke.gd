@@ -122,6 +122,19 @@ func _run():
 		push_error("Generic pose channel mapping failed")
 		quit(13)
 		return
+	var presence_sample := posed.duplicate(true)
+	presence_sample["visible"] = false
+	presence_sample["presence_x"] = -2.0
+	rig.apply(actor, limbs, sword, presence_sample)
+	if actor.visible or actor.position.distance_to(expected + Vector3(-2.0, 0.0, 0.0)) > 0.0001:
+		push_error("Presence visibility or stage slide mapping failed")
+		quit(25)
+		return
+	rig.apply(actor, limbs, sword, posed)
+	if not actor.visible or actor.position.distance_to(expected) > 0.0001:
+		push_error("Presence state did not reset")
+		quit(26)
+		return
 	if sword.get_parent() != hand or hand.get_parent() != limbs[1] or sword.global_position.distance_to(hand.global_position) > 0.2:
 		push_error("Hand attachment rig mapping failed")
 		quit(22)

@@ -123,6 +123,27 @@ int main(){
   rejects([&]{resolve_story_json(R"({"scenes":[{"id":"x","location":"park","version":1,"fps":30,"ticks":30,"actors":[{"id":"a","start":[0,0,0]}],"objects":[{"id":"box","owner":"a"}],"actions":[]}]})");},"owner object without state or position accepted");
   rejects([&]{resolve_story_json(R"({"scenes":[{"id":"x","location":"park","version":1,"fps":30,"ticks":30,"actors":[{"id":"a","start":[0,0,0]}],"objects":[{"id":"box","position":[0,0,0]}],"object_events":[{"tick":0,"kind":"pickup","object":"box","actor":"a"}],"actions":[]},{"id":"y","location":"park","version":1,"fps":30,"ticks":30,"actors":[{"id":"a","start":[0,0,0]}],"objects":[{"id":"box"}],"object_events":[{"tick":0,"kind":"drop","object":"box","actor":"a"}],"actions":[]},{"id":"z","location":"park","version":1,"fps":30,"ticks":30,"actors":[{"id":"a","start":[0,0,0]},{"id":"b","start":[0.8,0,0]}],"objects":[{"id":"box"}],"object_events":[{"tick":0,"kind":"exchange","object":"box","actor":"a","recipient":"b"}],"actions":[]}]})");},"exchange of unowned object accepted");
 
+  // Cross-scene visibility requires an explicit enter after an exit (or omission).
+  const char* hiddenSource=R"({"scenes":[
+    {"id":"p1","location":"park","version":1,"fps":30,"ticks":30,"actors":[{"id":"hero","start":[0,0,0]}],
+     "actions":[{"kind":"exit","actor":"hero","begin":0,"end":10,"destination":[0,0,0],"target":"right"}]},
+    {"id":"p2","location":"park","version":1,"fps":30,"ticks":30,"actors":[{"id":"hero"}],"actions":[]}
+  ]})";
+  rejects([&]{resolve_story_json(hiddenSource);},"hidden actor re-entry without enter accepted");
+  const char* reentrySource=R"({"scenes":[
+    {"id":"p1","location":"park","version":1,"fps":30,"ticks":30,"actors":[{"id":"hero","start":[0,0,0]}],
+     "actions":[{"kind":"exit","actor":"hero","begin":0,"end":10,"destination":[0,0,0],"target":"right"}]},
+    {"id":"p2","location":"park","version":1,"fps":30,"ticks":30,"actors":[{"id":"hero"}],
+     "actions":[{"kind":"enter","actor":"hero","begin":0,"end":10,"destination":[0,0,0],"target":"right"}]}
+  ]})";
+  auto reentry=resolve_story_document(parse_json(reentrySource));
+  check(reentry.at("scenes").items.size()==2,"presence story resolution");
+  rejects([&]{resolve_story_json(R"({"scenes":[
+    {"id":"p1","location":"park","version":1,"fps":30,"ticks":30,"actors":[{"id":"hero","start":[0,0,0]}],"actions":[]},
+    {"id":"p2","location":"park","version":1,"fps":30,"ticks":30,"actors":[{"id":"hero"}],
+     "actions":[{"kind":"enter","actor":"hero","begin":0,"end":10,"destination":[0,0,0],"target":"right"}]}
+  ]})");},"double enter while already present accepted");
+
   // Navigation is validated through the same obstacle-aware route used by the renderer.
   const char* navSource=R"({
     "scenes":[

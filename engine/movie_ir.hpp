@@ -14,12 +14,14 @@ struct MoveIR { std::string actor; unsigned begin,end; Vec3 destination; std::st
 struct PoseIR { std::string actor,kind; unsigned begin,end; Vec3 value; std::string target=""; std::string expression="neutral"; };
 struct CombatIR { std::string kind,actor,target; unsigned begin,end; };
 struct AirIR { std::string actor,kind; unsigned begin,end; };
-struct MovieIR { unsigned version=1,fps=30,ticks=120; std::vector<ActorIR> actors; std::vector<MoveIR> moves; std::vector<PoseIR> poses; std::vector<CombatIR> combat{}; std::vector<AirIR> air{}; };
+struct PresenceIR { std::string actor,kind; unsigned begin,end; int side=1; };
+struct MovieIR { unsigned version=1,fps=30,ticks=120; std::vector<ActorIR> actors; std::vector<MoveIR> moves; std::vector<PoseIR> poses; std::vector<CombatIR> combat{}; std::vector<AirIR> air{}; std::vector<PresenceIR> presence{}; };
 struct ActorSample {
  std::string id,role="hero"; Vec3 position; double gait; double yaw=0,wave=0; bool sword=false,zombie=false;
  double swing=0,guard=0,dodge=0,reaction=0,draw=0,advance=0;
  PoseChannels pose{};
  bool running=false,jumping=false,downed=false;
+ bool visible=true; double presence_x=0;
  std::string attachment="none";
 };
 struct SceneSample { std::vector<ActorSample> actors; Vec3 camera,target; };
@@ -29,6 +31,24 @@ inline void validate(const MovieIR& m){
  if(m.version!=1||m.fps<1||m.fps>120||m.ticks<1||m.ticks>100000||m.actors.empty()||m.actors.size()>64||m.moves.size()>10000||m.poses.size()>10000||m.air.size()>256)throw std::invalid_argument("movie bounds");
  std::set<std::string> ids;
  for(auto& a:m.actors)if(a.id.empty()||!ids.insert(a.id).second||!finite(a.start)||std::abs(a.start.y)>1e-9||!valid_identifier(a.role))throw std::invalid_argument("actor");
+ if(m.presence.size()>256)throw std::invalid_argument("presence bounds");
+ std::map<std::string,std::vector<PresenceIR>> presenceByActor;
+ for(auto& p:m.presence){
+  if(!ids.count(p.actor)||p.begin>=p.end||p.end>m.ticks||(p.kind!="enter"&&p.kind!="exit")||(p.side!=-1&&p.side!=1))
+   throw std::invalid_argument("invalid presence action");
+  presenceByActor[p.actor].push_back(p);
+ }
+ for(auto& [id,list]:presenceByActor){
+  std::stable_sort(list.begin(),list.end(),[](auto& a,auto& b){return a.begin<b.begin;});
+  for(size_t i=0;i<list.size();++i)
+   if(i&&(list[i].begin<list[i-1].end||list[i].kind==list[i-1].kind))
+    throw std::invalid_argument("presence actions must alternate without overlap");
+ }
+ auto presenceOverlaps=[&](const std::string& id,unsigned begin,unsigned end){
+  auto it=presenceByActor.find(id);if(it==presenceByActor.end())return false;
+  for(auto& e:it->second)if(begin<e.end&&e.begin<end)return true;
+  return false;
+ };
  for(auto& x:m.moves)if(!ids.count(x.actor)||x.begin>=x.end||x.end>m.ticks||!finite(x.destination)||std::abs(x.destination.y)>1e-9||(x.style!="walk"&&x.style!="run"))throw std::invalid_argument("move");
  for(auto& p:m.poses){
   if(!ids.count(p.actor)||p.begin>=p.end||p.end>m.ticks||!finite(p.value)||
@@ -94,7 +114,8 @@ inline void validate(const MovieIR& m){
   if(!ids.count(a.actor)||a.begin>=a.end||a.end>m.ticks||
      (a.kind!="jump"&&a.kind!="fall"&&a.kind!="recover")||
      a.end-a.begin<6||
-     (a.kind=="jump"?a.end-a.begin>2*m.fps:a.end-a.begin>5*m.fps))
+     (a.kind=="jump"?a.end-a.begin>2*m.fps:a.end-a.begin>5*m.fps)||
+     presenceOverlaps(a.actor,a.begin,a.end))
    throw std::invalid_argument("invalid air action");
   airByActor[a.actor].push_back(a);
  }
@@ -122,10 +143,12 @@ inline void validate(const MovieIR& m){
  auto airOverlaps=[&](const std::string& id,unsigned begin,unsigned end){auto it=airByActor.find(id);if(it==airByActor.end())return false;for(auto& e:it->second)if(overlaps(begin,end,e.begin,e.end))return true;return false;};
  auto downOverlaps=[&](const std::string& id,unsigned begin,unsigned end){auto it=downIntervals.find(id);if(it==downIntervals.end())return false;for(auto& d:it->second)if(overlaps(begin,end,d.begin,d.end))return true;return false;};
  for(auto& x:m.moves){
+  if(presenceOverlaps(x.actor,x.begin,x.end))throw std::invalid_argument("move conflicts with presence action");
   if(airOverlaps(x.actor,x.begin,x.end))throw std::invalid_argument("move conflicts with air action");
   if(downOverlaps(x.actor,x.begin,x.end))throw std::invalid_argument("downed actor cannot move");
  }
  for(auto& p:m.poses){
+  if(p.kind!="face"&&presenceOverlaps(p.actor,p.begin,p.end))throw std::invalid_argument("pose conflicts with presence action");
   if(p.kind=="wave"&&airOverlaps(p.actor,p.begin,p.end))throw std::invalid_argument("gesture conflicts with air action");
   if(p.kind=="wave"&&downOverlaps(p.actor,p.begin,p.end))throw std::invalid_argument("downed actor cannot gesture");
  }
@@ -136,6 +159,8 @@ inline void validate(const MovieIR& m){
      (!draw&&(c.kind!="strike"&&c.kind!="block"&&c.kind!="dodge"))||
      (draw?!c.target.empty():(!ids.count(c.target)||c.target==c.actor)))
    throw std::invalid_argument("invalid combat action");
+  if(presenceOverlaps(c.actor,c.begin,c.end)||(!c.target.empty()&&presenceOverlaps(c.target,c.begin,c.end)))
+   throw std::invalid_argument("combat conflicts with presence action");
   auto involved=[&](const std::string& id){return id==c.actor||id==c.target;};
   for(auto& move:m.moves)if(involved(move.actor)&&overlaps(c.begin,c.end,move.begin,move.end))throw std::invalid_argument("combat requires stationary actors");
   for(auto& pose:m.poses)if(pose.kind=="wave"&&involved(pose.actor)&&overlaps(c.begin,c.end,pose.begin,pose.end))throw std::invalid_argument("combat conflicts with wave");
@@ -366,6 +391,9 @@ inline std::vector<SceneSample> compile_movie(const MovieIR& m){
  std::map<std::string,std::vector<AirIR>> airByActor;
  for(auto& e:m.air)airByActor[e.actor].push_back(e);
  for(auto& [id,events]:airByActor)std::stable_sort(events.begin(),events.end(),[](auto& a,auto& b){return a.begin<b.begin;});
+ std::map<std::string,std::vector<PresenceIR>> presenceByActor;
+ for(auto& e:m.presence)presenceByActor[e.actor].push_back(e);
+ for(auto& [id,events]:presenceByActor)std::stable_sort(events.begin(),events.end(),[](auto& a,auto& b){return a.begin<b.begin;});
  std::map<std::string,bool> initialDown;
  for(auto& a:m.actors)initialDown[a.id]=a.downed;
  struct TickState { bool jumpActive=false; double jumpRoot=0.0,tuck=0.0,settle=0.0; bool downed=false; double down=0.0; };
@@ -376,6 +404,34 @@ inline std::vector<SceneSample> compile_movie(const MovieIR& m){
   for(size_t i=0;i<frame.actors.size();++i){
    auto& s=frame.actors[i]; index[s.id]=i;
    s.attachment=s.sword?"sword":"none";
+   bool visible=true; double presence_x=0.0;
+   auto presenceIt=presenceByActor.find(s.id);
+   if(presenceIt!=presenceByActor.end()&&!presenceIt->second.empty()){
+    const auto& events=presenceIt->second;
+    if(events.front().kind=="enter")visible=false;
+    for(const auto& e:events){
+     double u=double(t-e.begin)/double(e.end-e.begin);
+     if(e.kind=="enter"){
+      if(t>=e.begin){
+       visible=true;
+       if(t<e.end){
+        double p=u*u*(3.0-2.0*u);
+        presence_x=e.side*4.0*(1.0-p);
+        s.gait=0.45*std::sin(double(t-e.begin)/m.fps*12.0);
+       }else presence_x=0.0;
+      }
+     }else{
+      if(t>=e.end){visible=false;presence_x=0.0;}
+      else if(t>=e.begin){
+       visible=true;
+       double p=u*u*(3.0-2.0*u);
+       presence_x=e.side*4.0*p;
+       s.gait=0.45*std::sin(double(t-e.begin)/m.fps*12.0);
+      }
+     }
+    }
+   }
+   s.visible=visible;s.presence_x=presence_x;
    TickState st; bool downed=initialDown[s.id]; double down=downed?1.0:0.0;
    auto it=airByActor.find(s.id);
    if(it!=airByActor.end())for(auto& e:it->second){
@@ -429,6 +485,7 @@ inline std::vector<SceneSample> compile_movie(const MovieIR& m){
    for(auto& q:m.poses)if(q.actor==s.id&&q.kind=="gaze"&&t>=q.begin&&t<q.end){
     auto target=index.find(q.target);if(target==index.end())throw std::invalid_argument("gaze target");
     const auto& ts=frame.actors[target->second];const auto& tst=states[target->second];
+    if(!ts.visible)throw std::invalid_argument("gaze target not visible");
     double dx=ts.position.x-s.position.x,dz=ts.position.z-s.position.z;
     double dist=std::hypot(dx,dz);
     if(dist<0.05)throw std::invalid_argument("gaze target too close");

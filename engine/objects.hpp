@@ -27,9 +27,15 @@ inline std::vector<std::vector<ObjectSample>> compile_objects(const std::vector<
  auto& e=events[next++];auto it=state.find(e.object);
  if(it==state.end()||!changed.insert(e.object).second)throw std::invalid_argument("object event");
  auto& o=it->second;auto& a=actor(e.actor);
+ if(!a.visible)throw std::invalid_argument("object event actor not visible");
  if(e.kind=="pickup"&&o.owner.empty()&&near(a.position,o.position)){o.owner=e.actor;o.position=hand(e.actor);}
  else if(e.kind=="drop"&&o.owner==e.actor){o.owner.clear();o.position={a.position.x+0.55*std::cos(a.yaw),a.position.y+0.15,a.position.z-0.55*std::sin(a.yaw)};}
- else if(e.kind=="exchange"&&o.owner==e.actor&&e.recipient!=e.actor&&near(a.position,actor(e.recipient).position)){o.owner=e.recipient;o.position=hand(e.recipient);}
+ else if(e.kind=="exchange"&&o.owner==e.actor&&e.recipient!=e.actor){
+  auto& recipient=actor(e.recipient);
+  if(!recipient.visible)throw std::invalid_argument("object event actor not visible");
+  if(!near(a.position,recipient.position))throw std::invalid_argument("invalid object interaction");
+  o.owner=e.recipient;o.position=hand(e.recipient);
+ }
  else throw std::invalid_argument("invalid object interaction");
  }
  std::vector<ObjectSample> sample;for(auto& [id,o]:state)sample.push_back(o);out.push_back(std::move(sample));

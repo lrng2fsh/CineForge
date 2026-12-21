@@ -298,9 +298,14 @@ func _process(_delta):
 	for j in actors.size():
 		var sample: Dictionary = f.actors[j]
 		combat_rig.apply(actors[j], rigs[j], swords[j], sample)
+	var visible_actors: Dictionary = {}
+	for sample in f.actors:
+		visible_actors[str(sample.id)] = bool(sample.get("visible", true))
 	for o in f.objects:
 		var mesh: Node3D = scene_objects[o.id]
 		mesh.position = o.position
+		var owner_id: String = str(o.get("owner", ""))
+		mesh.visible = owner_id.is_empty() or bool(visible_actors.get(owner_id, true))
 	dialogue.advance(index)
 	index += 1
 	if index >= frames.size():

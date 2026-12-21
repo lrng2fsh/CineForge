@@ -52,6 +52,11 @@ jobs:
           if ([math]::Abs([double]$story.scenes[3].objects[0].position[0] - 1.0) -gt 0.001) { throw "Expected revisited dropped object" }
           if ([math]::Abs([double]$story.scenes[3].actors[0].start[0] + 0.2) -gt 0.001) { throw "Expected revisited actor state" }
           if ($story.scenes[2].objects) { throw "Expected dropped object to remain at its location" }
+          & .\build\Release\cineforge.exe resolve-story --input examples\entry-exit.json --output build\resolved-entry-exit.json
+          if ($LASTEXITCODE -ne 0) { throw "Story presence resolver failed" }
+          $presence = Get-Content -Raw build\resolved-entry-exit.json | ConvertFrom-Json
+          if ($presence.scenes.Count -ne 3) { throw "Expected three presence scenes" }
+          if ("enter" -notin $presence.scenes[0].actions.kind -or "exit" -notin $presence.scenes[1].actions.kind -or "enter" -notin $presence.scenes[2].actions.kind) { throw "Expected enter/exit continuity actions" }
       - name: Windows character factory planner smoke
         if: runner.os == 'Windows'
         shell: powershell
