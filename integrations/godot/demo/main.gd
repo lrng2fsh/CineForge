@@ -10,6 +10,7 @@ var index := 0
 var dialogue = preload("res://dialogue.gd").new()
 var visuals = preload("res://visual_style.gd").new()
 var weather_fx: Node3D = null
+var torch_fx: Node3D = null
 var fade_layer: CanvasLayer
 var fade_rect: ColorRect
 func box(parent: Node3D, size: Vector3, center: Vector3, color: Color, surface: String = "solid", imported_texture: Texture2D = null) -> MeshInstance3D:
@@ -293,6 +294,7 @@ func _ready():
 	camera.current = true
 	visuals.add_lighting(self, stage.time, stage.biome == "interior", stage.fog)
 	weather_fx = visuals.add_weather(self, str(stage.get("weather", "clear")), int(recipe_doc.get("seed", 42)))
+	torch_fx = visuals.add_torch_fx(self, stage.lights, int(recipe_doc.get("seed", 42)))
 	fade_layer = CanvasLayer.new()
 	fade_layer.layer = 20
 	add_child(fade_layer)
@@ -308,6 +310,7 @@ func _process(_delta):
 	camera.position = f.camera
 	camera.look_at(f.target)
 	visuals.update_weather(weather_fx, index)
+	visuals.update_torch_fx(torch_fx, index)
 	var fade_color: Color = f.get("fade_color", Color(0, 0, 0))
 	fade_rect.color = Color(fade_color.r, fade_color.g, fade_color.b, clampf(float(f.get("fade", 0.0)), 0.0, 1.0))
 	for j in actors.size():

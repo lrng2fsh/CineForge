@@ -120,6 +120,73 @@ func update_weather(root: Node3D, tick: int) -> void:
 			var sway: float = 0.22 * sin(float(tick) * 0.09 + float(i) * 0.7)
 			node.position = Vector3(x + sway, sy, z)
 
+func add_torch_fx(parent: Node3D, lights: Array, seed: int = 42) -> Node3D:
+	var root := Node3D.new()
+	root.name = "TorchFX"
+	root.set_meta("fx_seed", seed)
+	parent.add_child(root)
+	if lights.is_empty():
+		return root
+	var ember_mat := material(Color(1.0, 0.58, 0.18), "flame")
+	var smoke_mat := StandardMaterial3D.new()
+	smoke_mat.albedo_color = Color(0.42, 0.42, 0.45, 0.55)
+	smoke_mat.roughness = 1.0
+	smoke_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for li in lights.size():
+		var spec: Dictionary = lights[li]
+		var origin: Vector3 = spec.position
+		for k in 4:
+			var ember := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			box.size = Vector3(0.055, 0.055, 0.055)
+			ember.mesh = box
+			ember.material_override = ember_mat
+			ember.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			ember.set_meta("fx_kind", "ember")
+			ember.set_meta("fx_origin", origin)
+			ember.set_meta("fx_index", li * 4 + k)
+			ember.set_meta("fx_phase", float((li * 17 + k * 29 + seed) % 100) / 100.0)
+			root.add_child(ember)
+		for k in 3:
+			var puff := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			box.size = Vector3(0.13, 0.13, 0.13)
+			puff.mesh = box
+			puff.material_override = smoke_mat
+			puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			puff.set_meta("fx_kind", "smoke")
+			puff.set_meta("fx_origin", origin)
+			puff.set_meta("fx_index", li * 3 + k)
+			puff.set_meta("fx_phase", float((li * 13 + k * 37 + seed * 3) % 100) / 100.0)
+			root.add_child(puff)
+	update_torch_fx(root, 0)
+	return root
+
+func update_torch_fx(root: Node3D, tick: int) -> void:
+	if root == null:
+		return
+	for child in root.get_children():
+		var node: Node3D = child
+		var origin: Vector3 = node.get_meta("fx_origin", Vector3.ZERO)
+		var kind: String = str(node.get_meta("fx_kind", ""))
+		var phase: float = float(node.get_meta("fx_phase", 0.0))
+		if kind == "ember":
+			var u: float = fposmod(float(tick) * 0.045 + phase, 1.0)
+			var spread: float = 0.12 + 0.20 * u
+			var dx: float = sin(float(tick) * 0.15 + phase * 12.0) * spread
+			var dz: float = cos(float(tick) * 0.13 + phase * 9.0) * spread
+			node.position = origin + Vector3(dx, 0.15 + 1.1 * u, dz)
+			var scale_factor: float = 1.0 - 0.6 * u
+			node.scale = Vector3(scale_factor, scale_factor, scale_factor)
+		else:
+			var u: float = fposmod(float(tick) * 0.018 + phase, 1.0)
+			var drift: float = 0.18 + 0.35 * u
+			var dx: float = sin(float(tick) * 0.07 + phase * 8.0) * drift
+			var dz: float = cos(float(tick) * 0.05 + phase * 6.0) * drift
+			node.position = origin + Vector3(dx, 0.25 + 1.8 * u, dz)
+			var scale_factor: float = 0.65 + 0.9 * u
+			node.scale = Vector3(scale_factor, scale_factor, scale_factor)
+
 func add_face(parent: Node3D, head: Dictionary) -> Node3D:
 	# The native timeline defines local +Z as the forward direction. `parent` is
 	# the head pivot so eyes, brows, mouth and hair stay anchored and rotate

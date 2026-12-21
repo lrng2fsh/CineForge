@@ -43,6 +43,31 @@ inline Vec3 compose_camera(Vec3 camera,Vec3 target,const std::vector<Prop>& prop
  }
  return best;
 }
+inline void stabilize_cameras(std::vector<SceneSample>& frames,const std::vector<ShotIR>& shots,unsigned radius=2){
+ if(frames.empty()||radius>8)throw std::invalid_argument("camera stabilization bounds");
+ std::vector<unsigned> cuts{0,static_cast<unsigned>(frames.size())};
+ for(auto& s:shots){
+  if(s.begin>=s.end||s.end>frames.size())throw std::invalid_argument("camera stabilization shot");
+  cuts.push_back(s.begin);cuts.push_back(s.end);
+ }
+ std::sort(cuts.begin(),cuts.end());cuts.erase(std::unique(cuts.begin(),cuts.end()),cuts.end());
+ std::vector<Vec3> original(frames.size());
+ for(size_t t=0;t<frames.size();++t)original[t]=frames[t].camera;
+ for(size_t i=0;i+1<cuts.size();++i){
+  unsigned begin=cuts[i],end=cuts[i+1];
+  if(end-begin<2||radius==0)continue;
+  for(unsigned t=begin;t<end;++t){
+   Vec3 total{0,0,0};double weight=0;
+   unsigned lo=t>begin+radius?t-radius:begin;
+   unsigned hi=std::min(end-1,t+radius);
+   for(unsigned k=lo;k<=hi;++k){
+    double w=double(radius+1-(k>t?k-t:t-k));
+    total.x+=original[k].x*w;total.y+=original[k].y*w;total.z+=original[k].z*w;weight+=w;
+   }
+   frames[t].camera={total.x/weight,total.y/weight,total.z/weight};
+  }
+ }
+}
 inline Vec3 compose_camera(Vec3 camera,Vec3 target,const std::vector<Prop>& props,const std::vector<NavObstacle>& obstacles){
  Vec3 best=compose_camera(camera,target,props);
  double score=obstruction_score(best,target,props,obstacles);

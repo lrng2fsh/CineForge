@@ -235,5 +235,28 @@ func _run():
 		push_error("Snow weather FX setup failed")
 		quit(29)
 		return
+	var torch_fx: Node3D = style.add_torch_fx(night_stage, [{"position": Vector3(0, 1.6, 0)}], 42)
+	if torch_fx == null or torch_fx.get_child_count() != 7 \
+		or (torch_fx.get_child(0) as MeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+		push_error("Torch fire/smoke FX setup failed")
+		quit(30)
+		return
+	style.update_torch_fx(torch_fx, 5)
+	var fx_first: Vector3 = (torch_fx.get_child(0) as Node3D).position
+	style.update_torch_fx(torch_fx, 5)
+	if (torch_fx.get_child(0) as Node3D).position != fx_first:
+		push_error("Torch FX is not deterministic")
+		quit(30)
+		return
+	style.update_torch_fx(torch_fx, 6)
+	if (torch_fx.get_child(0) as Node3D).position == fx_first:
+		push_error("Torch FX did not animate")
+		quit(31)
+		return
+	var empty_torch_fx: Node3D = style.add_torch_fx(night_stage, [], 42)
+	if empty_torch_fx == null or empty_torch_fx.get_child_count() != 0:
+		push_error("Empty torch FX list failed")
+		quit(32)
+		return
 	print("CineForge visual smoke passed")
 	quit()

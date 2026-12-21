@@ -1,4 +1,4 @@
-﻿# Architecture (current at P3 complete; P4 next)
+﻿# Architecture (current at P4 complete; P5 next)
 
 CineForge is a C++20 procedural animation and cinematic rendering engine, not a video diffusion model. The current pipeline runs end to end from a constrained English script to a versioned scene plan, then through Godot and FFmpeg.
 
