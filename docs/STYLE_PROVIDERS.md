@@ -4,7 +4,7 @@ CineForge keeps one native timeline/camera compiler and swaps renderer-side visu
 
 ## Selection and validation
 
-- Scene/story JSON accepts `"visual_style": "voxel" | "lowpoly" | "cartoon" | "anime"` (omitted = `voxel`). `studio.ps1 -Command new` now defaults to `anime` when `-Style` is omitted.
+- Scene/story JSON accepts `"visual_style": "voxel" | "lowpoly" | "cartoon" | "anime"` (omitted = `voxel`). `studio.ps1 -Command new` defaults to original blocky `voxel` when `-Style` is omitted.
 - `engine/stage.hpp` owns the supported list; `story_document.hpp` validates it in `cineforge resolve-story`, and `planner_capabilities`/`bridge.capability_manifest()` advertises `visual_styles`.
 - `scripts/render-story.ps1 -VisualStyle voxel|lowpoly|cartoon|anime` overrides every scene after resolution, records `visual_style_override` in the job manifest, and bakes the style into the resolved story/cache key. Per-scene styles in story JSON are preserved without an override.
 - `examples/style-showcase.json` renders the same forest/glade cast across `voxel`, `lowpoly` and `cartoon` scenes.

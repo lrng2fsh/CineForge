@@ -26,7 +26,7 @@ See [Combat V1](docs/COMBAT.md) for sword encounters, blocking, dodging, and zom
 See [World Factory V2](docs/WORLD_FACTORY.md) for named forest, village, mountain, river and interior stages, day/night presets, and multi-location stories.
 
 ## Visual styles
-Original procedural voxel remains the engine/demo default. See [Style providers](docs/STYLE_PROVIDERS.md) for the low-poly, 3D-cartoon and cel-shaded **anime** providers, shared semantic rig/import contract, `visual_style` JSON field and `render-story.ps1 -VisualStyle` override. `studio.ps1 new` defaults to the cel-shaded anime style.
+Original procedural voxel remains the engine/demo default and the default for `studio.ps1 new`. See [Style providers](docs/STYLE_PROVIDERS.md) for the blocky voxel, low-poly, 3D-cartoon and optional cel-shaded providers, shared semantic rig/import contract, `visual_style` JSON field and `render-story.ps1 -VisualStyle` override.
 
 ## Creator workflow and benchmarks
 See [Creator workflow](docs/CREATOR_WORKFLOW.md) for `scripts/studio.ps1` (libraries, new/preview/edit/render), the native `story-info`/`story-edit` commands, and the 20-story 60-second challenge benchmark runner (`benchmarks/challenge-20.json`).

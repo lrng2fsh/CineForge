@@ -22,8 +22,8 @@ List them with:
 
 ```powershell
 # Create a validated story from a prompt/action file; optional style/world/character-library/audio edits.
-# New stories default to the cel-shaded anime style and adventure music/start chime/step SFX.
-& .\scripts\studio.ps1 -Command new -PromptFile script.txt -Duration 60 -Style anime -WorldPreset glade -MusicPreset adventure -ApplyCharacterLibrary -Output build\my-story.json
+# New stories default to original blocky voxel style and adventure music/start chime/step SFX.
+& .\scripts\studio.ps1 -Command new -PromptFile script.txt -Duration 60 -Style voxel -WorldPreset glade -MusicPreset adventure -ApplyCharacterLibrary -Output build\my-story.json
 
 # Preview a compact validated summary plus story-info JSON.
 & .\scripts\studio.ps1 -Command preview -Story build\my-story.json -Output build\my-info.json

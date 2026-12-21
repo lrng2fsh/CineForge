@@ -156,7 +156,7 @@ if ($Command -eq "new") {
     }
     if (!$MusicPreset) { $MusicPreset = "adventure" }
     if (!$Style) {
-        $Style = "anime"
+        $Style = "voxel"
         Run-Captured $planner @("story-edit", "--input", $storyPath, "--output", $storyPath, "--style", $Style)
     }
     if ($ApplyCharacterLibrary -or $WorldPreset -or $MusicPreset) {
