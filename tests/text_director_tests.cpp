@@ -73,6 +73,16 @@ int main(){try{
  rejects([]{plan_text("A hero named Ada. A villager named Ben. Ada enters left. Ben leaves. Ada faces Ben.",8);});
  rejects([]{plan_text("A hero named Ada. A villager named Ben. Ada leaves right. Ben waves.",8);});
  rejects([]{plan_text("A hero named Ada. Ada enters left. Ada leaves up.",8);});
+ // Larger eight-actor cast, new desert world, and head-gesture grammar.
+ auto crowd=plan_text(R"(Scene in desert named dunes at dusk. A hero named A1. A villager named B2. A guardian named C3. A messenger named D4. A warrior named E5. An explorer named F6. A villager named G7. A hero named H8. A1 nods. B2 shakes head. C3 waves. D4 looks happy. E5 faces G7. F6 waves. G7 nods. H8 waves.)",12);
+ check(crowd.scenes.size()==1&&crowd.scenes[0].movie.actors.size()==8,"eight actor cast");
+ check(crowd.scenes[0].world.biome=="desert"&&story_json(crowd).find("\"biome\":\"desert\"")!=std::string::npos,"desert world planning");
+ check(hasAction(crowd.scenes[0],"nod","a1","")&&hasAction(crowd.scenes[0],"shake","b2",""),"gesture planner actions");
+ for(size_t i=0;i<crowd.scenes[0].movie.actors.size();++i)for(size_t j=0;j<i;++j)
+  check(std::abs(crowd.scenes[0].movie.actors[i].start.x-crowd.scenes[0].movie.actors[j].start.x)>0.9,"crowd spacing");
+ check(compile_movie(crowd.scenes[0].movie).size()==360,"crowd frame budget");
+ (void)parse_json(resolve_story_json(story_json(crowd)));
+ rejects([]{plan_text("A hero named A1. A villager named B2. A guardian named C3. A messenger named D4. A warrior named E5. An explorer named F6. A villager named G7. A hero named H8. A hero named I9. A1 waves.",12);});
  rejects([]{plan_text("A hero named Ada. An object named box near Ada. An object named box near Ada. Ada waves.",8);});
  rejects([]{plan_text("A hero named Ada. Ada waves. An object named box near Ada. Ada picks up box.",8);});
  rejects([]{plan_text("A hero named Ada. An object named box near Ada. Ada waves. Scene in river. Ada drops box.",8);});

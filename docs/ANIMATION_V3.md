@@ -1,6 +1,6 @@
 ﻿# Next milestone â€” Animation Engine V3
 
-**Status: P1 complete (2026-12-20). Slices A-D implemented; native tests, adapter headless checks and graphical review are recorded in EXPERIMENTS.md. P2 is complete and P3 is in progress (native continuity/object and cast-presence slices).** Preserve all existing features; introduce small tested slices rather than a monolithic animation rewrite. C++ controls motion intent/timing and Godot maps it to the visible rig. P3 extends `ActorSample` with `visible` and `presence_x` for staged enter/exit slides (see CAPABILITIES.md).
+**Status: P1 complete (2026-12-20). Slices A-D implemented; native tests, adapter headless checks and graphical review are recorded in EXPERIMENTS.md. P2 and P3 are complete as locally verified prototypes; P4 is next.** Preserve all existing features; introduce small tested slices rather than a monolithic animation rewrite. C++ controls motion intent/timing and Godot maps it to the visible rig. P3 extends `ActorSample` with `visible` and `presence_x` for staged enter/exit slides and adds bounded nod/shake head gestures (see CAPABILITIES.md).
 
 ## Slice A â€” Semantic rig and composable pose channels
 - Inventory existing ActorIR/ActorSample, pose/move/combat fields, native timeline, character geometry and combat_rig.gd. Define explicit renderer-neutral pose channels (root translation/yaw, locomotion gait, torso lean, arm/leg joints, head look, expression, hand attachment), with units and neutral defaults. Preserve existing fields/JSON or version/migrate explicitly.

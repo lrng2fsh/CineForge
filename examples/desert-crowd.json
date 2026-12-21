@@ -1,0 +1,15 @@
+{
+  "appearances": {
+    "a1": {"skin":[0.65,0.45,0.32],"shirt":[0.18,0.35,0.85],"pants":[0.2,0.2,0.25],"hair":[0.15,0.1,0.06],"build":1},
+    "b2": {"skin":[0.65,0.45,0.32],"shirt":[0.54,0.34,0.18],"pants":[0.2,0.2,0.25],"hair":[0.15,0.1,0.06],"build":1.12,"role":"villager"},
+    "c3": {"skin":[0.6,0.46,0.36],"shirt":[0.22,0.33,0.55],"pants":[0.18,0.2,0.28],"hair":[0.12,0.1,0.08],"build":1.08,"height":1.84,"role":"guardian","voice":"deep","accessories":["shoulder_pads","scarf"]},
+    "d4": {"skin":[0.65,0.45,0.32],"shirt":[0.86,0.52,0.16],"pants":[0.28,0.24,0.2],"hair":[0.15,0.1,0.06],"build":0.94,"height":1.7,"role":"messenger","voice":"clear","accessories":["scarf"]},
+    "e5": {"skin":[0.64,0.46,0.34],"shirt":[0.55,0.18,0.16],"pants":[0.2,0.2,0.24],"hair":[0.22,0.16,0.1],"build":1.1,"height":1.86,"role":"warrior","voice":"clear","accessories":["shoulder_pads"]},
+    "f6": {"skin":[0.68,0.5,0.38],"shirt":[0.3,0.44,0.24],"pants":[0.35,0.28,0.18],"hair":[0.25,0.17,0.1],"build":0.98,"height":1.74,"role":"explorer","accessories":["hat","scarf","backpack"]},
+    "g7": {"skin":[0.65,0.45,0.32],"shirt":[0.54,0.34,0.18],"pants":[0.2,0.2,0.25],"hair":[0.15,0.1,0.06],"build":1.12,"role":"villager"},
+    "h8": {"skin":[0.65,0.45,0.32],"shirt":[0.6,0.58,0.24],"pants":[0.2,0.2,0.25],"hair":[0.15,0.1,0.06],"build":1}
+  },
+  "scenes": [
+    {"id":"scene-1","location":"dunes","world":{"biome":"desert","seed":1511626928,"time":"dusk","fog":false},"version":1,"fps":30,"ticks":359,"navigation":true,"dialogue_mode":"bubbles","actors":[{"id":"a1","start":[-4,0,0]},{"id":"b2","start":[-2.857142857,0,0]},{"id":"c3","start":[-1.714285714,0,0]},{"id":"d4","start":[-0.5714285714,0,0]},{"id":"e5","start":[0.5714285714,0,0]},{"id":"f6","start":[1.714285714,0,0]},{"id":"g7","start":[2.857142857,0,0]},{"id":"h8","start":[4,0,0]}],"actions":[{"kind":"nod","actor":"a1","begin":0,"end":44,"destination":[1,0,0]},{"kind":"shake","actor":"b2","begin":44,"end":89,"destination":[1,0,0]},{"kind":"wave","actor":"c3","begin":89,"end":134,"destination":[0,0,0]},{"kind":"expression","actor":"d4","begin":134,"end":179,"destination":[1,0,0],"target":"happy"},{"kind":"face","actor":"e5","begin":179,"end":224,"destination":[1.570796327,0,0]},{"kind":"wave","actor":"f6","begin":224,"end":269,"destination":[0,0,0]},{"kind":"nod","actor":"g7","begin":269,"end":314,"destination":[1,0,0]},{"kind":"wave","actor":"h8","begin":314,"end":359,"destination":[0,0,0]},{"kind":"face","actor":"a1","begin":0,"end":1,"destination":[0,0,0]},{"kind":"face","actor":"b2","begin":0,"end":1,"destination":[0,0,0]},{"kind":"face","actor":"c3","begin":0,"end":1,"destination":[0,0,0]},{"kind":"face","actor":"d4","begin":0,"end":1,"destination":[0,0,0]},{"kind":"face","actor":"e5","begin":0,"end":1,"destination":[0,0,0]},{"kind":"face","actor":"f6","begin":0,"end":1,"destination":[0,0,0]},{"kind":"face","actor":"g7","begin":0,"end":1,"destination":[0,0,0]},{"kind":"face","actor":"h8","begin":0,"end":1,"destination":[0,0,0]}],"objects":[],"dialogue":[]}
+  ]
+}

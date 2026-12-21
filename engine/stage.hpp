@@ -19,7 +19,7 @@ struct Stage {
  std::vector<StageLight> lights;
 };
 inline void validate_world(const WorldRecipe& r){
- if(r.biome!="forest"&&r.biome!="village"&&r.biome!="mountain"&&r.biome!="river"&&r.biome!="interior")throw std::invalid_argument("unknown world biome");
+ if(r.biome!="forest"&&r.biome!="village"&&r.biome!="mountain"&&r.biome!="river"&&r.biome!="interior"&&r.biome!="desert")throw std::invalid_argument("unknown world biome");
  if(r.time!="day"&&r.time!="dawn"&&r.time!="dusk"&&r.time!="night")throw std::invalid_argument("unknown time of day");
 }
 inline std::uint32_t location_seed(std::string_view id){
@@ -45,8 +45,8 @@ inline Stage generate_stage(const WorldRecipe& recipe){
   box({x,1.69,z},{0.08,0.13,0.08},{1.0,0.78,0.30},"flame");
   obstacle(x,z,0.20);out.lights.push_back({{x,1.65,z},{1,0.53,0.21},1.6,5.0});
  };
- bool indoor=recipe.biome=="interior";
- box({0,-0.1,0},{64,0.2,64},indoor?Color{0.44,0.29,0.17}:Color{0.49,0.66,0.31},indoor?"wood":"grass");
+ bool indoor=recipe.biome=="interior",desert=recipe.biome=="desert";
+ box({0,-0.1,0},{64,0.2,64},indoor?Color{0.44,0.29,0.17}:desert?Color{0.78,0.64,0.40}:Color{0.49,0.66,0.31},indoor?"wood":desert?"sand":"grass");
  if(recipe.biome=="forest"){
   for(auto p:generate_world(recipe.seed,32,8.0)){
    // Preserve the original default forest exactly; other seeds reserve clearance.
@@ -85,6 +85,27 @@ inline Stage generate_stage(const WorldRecipe& recipe){
   }
   for(auto p:generate_world(recipe.seed,15,8.0)){
    if(p.position.z>-3.4)continue;
+   p.kind=PropKind::rock;add_prop(p);
+  }
+ }else if(desert){
+  box({0,0.009,0},{27,0.018,2.8},{0.72,0.57,0.34},"sand");
+  for(double x:{-7.0,0.0,7.0}){
+   double z=-8.0-unit()*1.2;
+   for(int layer=0;layer<3;++layer){
+    double width=4.6-layer*1.0;
+    box({x,0.55+layer*1.1,z},{width,1.1,width},
+        {0.70+layer*0.05,0.48+layer*0.05,0.25+layer*0.04},"stone");
+   }
+   obstacle(x,z,3.1);
+  }
+  for(double x:{-8.2,8.2}){
+   box({x,0.8,-4.4},{0.34,1.6,0.34},{0.20,0.48,0.24},"leaf");
+   box({x-0.42,1.0,-4.4},{0.5,0.22,0.22},{0.20,0.48,0.24},"leaf");
+   box({x+0.42,1.28,-4.4},{0.5,0.22,0.22},{0.20,0.48,0.24},"leaf");
+   obstacle(x,-4.4,0.55);
+  }
+  for(auto p:generate_world(recipe.seed,10,8.0)){
+   if(p.position.z>-4.0)continue;
    p.kind=PropKind::rock;add_prop(p);
   }
  }else if(recipe.biome=="river"){

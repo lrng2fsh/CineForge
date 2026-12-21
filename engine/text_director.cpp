@@ -45,7 +45,7 @@ Parsed parse(std::string_view prompt){
  Parsed p;
  auto declare=[&](std::string id,std::string role){
   for(auto& a:p.cast)if(a.id==id){if(!role.empty()&&role!=a.role)throw std::invalid_argument("conflicting actor role: "+id);return;}
-  if(p.cast.size()>=5)throw std::invalid_argument("local director supports at most five actors");
+  if(p.cast.size()>=8)throw std::invalid_argument("local director supports at most eight actors");
   p.cast.push_back({id,role.empty()?id:role});
  };
  std::map<std::string,std::string> locations{{"forest","forest"}};
@@ -93,7 +93,7 @@ Parsed parse(std::string_view prompt){
   }
   Beat b;
   bool recognized=false;
-  for(auto verb:{" says "," approaches "," meets "," faces "," looks "," strikes "," blocks "," dodges "," draws "," walks "," runs "," jumps"," falls"," recovers"," waves"," waits"," enters "," leaves "," picks up "," drops "," gives "}){
+  for(auto verb:{" says "," approaches "," meets "," faces "," looks "," strikes "," blocks "," dodges "," draws "," walks "," runs "," jumps"," falls"," recovers"," waves"," waits"," nods"," shakes head"," enters "," leaves "," picks up "," drops "," gives "}){
    auto at=s.find(verb);if(at==std::string::npos)continue;
    b.actor=reference(s.substr(0,at));b.verb=trim(verb);
    auto tail=trim(original.substr(at+std::char_traits<char>::length(verb)));
@@ -119,6 +119,8 @@ Parsed parse(std::string_view prompt){
    }else if(b.verb=="walks"||b.verb=="runs"){
     b.target=lower(tail);
     if(b.target!="left"&&b.target!="right")throw std::invalid_argument(b.verb+" requires left or right");
+   }else if(b.verb=="nods"||b.verb=="shakes head"){
+    if(!tail.empty())throw std::invalid_argument("unexpected words after "+b.verb);
    }else if(b.verb=="enters"||b.verb=="leaves"){
     b.target=lower(tail);
     if(!b.target.empty()&&b.target!="left"&&b.target!="right")
@@ -143,8 +145,9 @@ Parsed parse(std::string_view prompt){
 }
 CharacterRecipe appearance(const Cast& a,size_t i){
  CharacterRecipe r;
- constexpr Color palette[]={{0.18,0.35,0.85},{0.82,0.2,0.18},{0.65,0.43,0.15},{0.48,0.25,0.68},{0.2,0.6,0.55}};
- r.shirt=palette[i%5];
+ constexpr Color palette[]={{0.18,0.35,0.85},{0.82,0.2,0.18},{0.65,0.43,0.15},{0.48,0.25,0.68},{0.2,0.6,0.55},
+  {0.72,0.42,0.68},{0.30,0.55,0.72},{0.60,0.58,0.24}};
+ r.shirt=palette[i%(sizeof(palette)/sizeof(palette[0]))];
  r.role=a.role;
  if(a.role=="zombie"){
   r.skin={0.26,0.62,0.27};r.shirt={0.24,0.36,0.23};r.pants={0.25,0.22,0.19};r.hair={0.16,0.24,0.11};r.build=1.08;r.voice="deep";
@@ -204,6 +207,8 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
   }
  }
  story.appearances=cast_registry.all();
+ double spawnSpacing=p.cast.size()<=5?2.0:8.0/double(p.cast.size()-1);
+ auto spawnX=[&](size_t i){return (double(i)-double(p.cast.size()-1)/2.0)*spawnSpacing;};
  for(auto& spec:p.scenes){
   TextScene scene;scene.location=spec.location;scene.world=spec.world;
   auto& locPositions=locationPositions[spec.location];
@@ -213,7 +218,7 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
   for(size_t i=0;i<p.cast.size();++i){
    auto& a=p.cast[i];
    if(locPositions.count(a.id)){positions[a.id]=locPositions.at(a.id);yaws[a.id]=locYaws.at(a.id);}
-   else{positions[a.id]={(double(i)-double(p.cast.size()-1)/2.0)*2.0,0,0};yaws[a.id]=0;}
+   else{positions[a.id]={spawnX(i),0,0};yaws[a.id]=0;}
   }
   std::set<std::string> sceneActive;
   for(auto& a:p.cast)if(present.at(a.id))sceneActive.insert(a.id);
@@ -297,6 +302,8 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
     else{requireTarget(beat.target);action("gaze",beat.actor,cursor,end,{0,0,0},beat.target);}
    }
    else if(beat.verb=="waves")action("wave",beat.actor,cursor,end,{0,0,0});
+   else if(beat.verb=="nods")action("nod",beat.actor,cursor,cursor+std::min(span,60u),{1,0,0});
+   else if(beat.verb=="shakes head")action("shake",beat.actor,cursor,cursor+std::min(span,60u),{1,0,0});
    else if(beat.verb=="jumps")action("jump",beat.actor,cursor,cursor+short_span(30),{0,0,0});
    else if(beat.verb=="falls"){
     action("fall",beat.actor,cursor,cursor+short_span(24),{0,0,0});downed[beat.actor]=true;

@@ -68,6 +68,17 @@ int main(){
    auto result=compile_movie(good);
    check(close(result.front().actors[0].yaw,0.5),"face overlaps entry");
   }
+  // Stage slides that pass through another visible actor reject for hand-authored scenes too.
+  {
+   MovieIR collision;collision.ticks=30;collision.actors={{"hero",{0,0,0}},{"other",{2,0,0}}};
+   collision.presence={{"hero","enter",0,20,1}};
+   validate(collision);
+   rejects([&]{compile_movie(collision);},"presence slide through actor accepted");
+   MovieIR hiddenOther=collision;
+   hiddenOther.presence={{"hero","enter",0,20,1},{"other","exit",0,1,1}};
+   validate(hiddenOther);
+   (void)compile_movie(hiddenOther);
+  }
   // Object events require a visible actor; an owned object can still be carried while hidden.
   {
    MovieIR movie2;movie2.ticks=30;movie2.actors={{"hero",{0,0,0}}};

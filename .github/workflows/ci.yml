@@ -57,6 +57,11 @@ jobs:
           $presence = Get-Content -Raw build\resolved-entry-exit.json | ConvertFrom-Json
           if ($presence.scenes.Count -ne 3) { throw "Expected three presence scenes" }
           if ("enter" -notin $presence.scenes[0].actions.kind -or "exit" -notin $presence.scenes[1].actions.kind -or "enter" -notin $presence.scenes[2].actions.kind) { throw "Expected enter/exit continuity actions" }
+          & .\build\Release\cineforge.exe resolve-story --input examples\desert-crowd.json --output build\resolved-desert-crowd.json
+          if ($LASTEXITCODE -ne 0) { throw "Story crowd resolver failed" }
+          $crowd = Get-Content -Raw build\resolved-desert-crowd.json | ConvertFrom-Json
+          if ($crowd.scenes.Count -ne 1 -or $crowd.scenes[0].actors.Count -ne 8 -or $crowd.scenes[0].world.biome -ne "desert") { throw "Expected eight-actor desert scene" }
+          if ("nod" -notin $crowd.scenes[0].actions.kind -or "shake" -notin $crowd.scenes[0].actions.kind) { throw "Expected head gesture actions" }
       - name: Windows character factory planner smoke
         if: runner.os == 'Windows'
         shell: powershell

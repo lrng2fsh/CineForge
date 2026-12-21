@@ -27,12 +27,12 @@ if ($Director -eq "ChatCompletions") {
     }
     $instructions = @'
 Translate the user's cinematic prompt into a constrained CineForge action script, not JSON or code.
-The engine supports voxel forest, village, mountain, river and interior stages, at most five actors, all present throughout.
-Use Scene in village named haven at dusk. (or forest, mountain, river, interior; name optional; day, dawn, dusk, night; optional with fog). A new location resets stage positions. Repeat the same name and biome to revisit its deterministic geometry and restore that location's previous actor positions, facing and dropped objects. Next scene inherits the current location and lighting.
+The engine supports voxel forest, village, mountain, river, desert and interior stages, at most eight actors.
+Use Scene in village named haven at dusk. (or forest, mountain, river, desert, interior; name optional; day, dawn, dusk, night; optional with fog). A new location resets stage positions. Repeat the same name and biome to revisit its deterministic geometry and restore that location's previous actor positions, facing and dropped objects. Next scene inherits the current location and lighting.
 Declare named actors first, e.g. A zombie named Zed. A villager named Ada. Then declare at most one object per sentence before scene actions, e.g. An object named parcel near Ada. (near is optional).
 Use only these sentence forms (A/B are single-word actor names or roles):
 A meets B. A approaches B. A faces B. A walks left. A walks right. A runs left. A runs right.
-A jumps. A falls. A recovers. A waves. A waits. A says "dialogue". Next scene.
+A jumps. A falls. A recovers. A waves. A nods. A shakes head. A waits. A says "dialogue". Next scene.
 A draws a sword. A strikes B. A blocks B. A dodges B.
 A enters left. A enters right. A leaves left. A leaves right.
 An object named X near A. A picks up X. A drops X. A gives X to B.

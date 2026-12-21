@@ -52,12 +52,14 @@ inline void validate(const MovieIR& m){
  for(auto& x:m.moves)if(!ids.count(x.actor)||x.begin>=x.end||x.end>m.ticks||!finite(x.destination)||std::abs(x.destination.y)>1e-9||(x.style!="walk"&&x.style!="run"))throw std::invalid_argument("move");
  for(auto& p:m.poses){
   if(!ids.count(p.actor)||p.begin>=p.end||p.end>m.ticks||!finite(p.value)||
-     (p.kind!="face"&&p.kind!="wave"&&p.kind!="expression"&&p.kind!="gaze"))throw std::invalid_argument("pose");
+     (p.kind!="face"&&p.kind!="wave"&&p.kind!="expression"&&p.kind!="gaze"&&p.kind!="nod"&&p.kind!="shake"))throw std::invalid_argument("pose");
   if(p.kind=="expression"){
    (void)expression_channel(p.expression);
    if(p.value.x<0||p.value.x>1)throw std::invalid_argument("expression intensity");
   }
-  if(p.kind=="gaze"&&(!ids.count(p.target)||p.target==p.actor))throw std::invalid_argument("gaze target");
+  if((p.kind=="nod"||p.kind=="shake")&&(p.value.x<0||p.value.x>1||p.end-p.begin<6||p.end-p.begin>4*m.fps))
+    throw std::invalid_argument("gesture intensity or duration");
+   if(p.kind=="gaze"&&(!ids.count(p.target)||p.target==p.actor))throw std::invalid_argument("gaze target");
  }
  for(size_t i=0;i<m.poses.size();++i)for(size_t j=0;j<i;++j){auto& a=m.poses[i];auto& b=m.poses[j];if(a.actor==b.actor&&a.kind==b.kind&&a.begin<b.end&&b.begin<a.end)throw std::invalid_argument("overlapping poses");}
  for(size_t i=0;i<m.moves.size();++i)for(size_t j=0;j<i;++j){auto& a=m.moves[i];auto& b=m.moves[j];if(a.actor==b.actor&&a.begin<b.end&&b.begin<a.end)throw std::invalid_argument("overlapping moves");}
@@ -400,6 +402,7 @@ inline std::vector<SceneSample> compile_movie(const MovieIR& m){
  for(unsigned t=0;t<=m.ticks;++t){
   auto& frame=out[t];
   std::vector<TickState> states(frame.actors.size());
+  std::vector<bool> presenceActive(frame.actors.size(),false);
   std::map<std::string,size_t> index;
   for(size_t i=0;i<frame.actors.size();++i){
    auto& s=frame.actors[i]; index[s.id]=i;
@@ -410,6 +413,7 @@ inline std::vector<SceneSample> compile_movie(const MovieIR& m){
     const auto& events=presenceIt->second;
     if(events.front().kind=="enter")visible=false;
     for(const auto& e:events){
+     if(t>=e.begin&&t<e.end)presenceActive[i]=true;
      double u=double(t-e.begin)/double(e.end-e.begin);
      if(e.kind=="enter"){
       if(t>=e.begin){
@@ -453,6 +457,12 @@ inline std::vector<SceneSample> compile_movie(const MovieIR& m){
    }
    st.downed=downed;st.down=down;
    s.downed=downed;states[i]=st;
+  }
+  for(size_t i=0;i<frame.actors.size();++i)for(size_t j=0;j<i;++j){
+   if(!frame.actors[i].visible||!frame.actors[j].visible||(!presenceActive[i]&&!presenceActive[j]))continue;
+   double dx=(frame.actors[i].position.x+frame.actors[i].presence_x)-(frame.actors[j].position.x+frame.actors[j].presence_x);
+   double dz=frame.actors[i].position.z-frame.actors[j].position.z;
+   if(std::hypot(dx,dz)<0.5)throw std::invalid_argument("presence slide intersects another actor");
   }
   for(size_t i=0;i<frame.actors.size();++i){
    auto& s=frame.actors[i];const auto st=states[i];
@@ -500,6 +510,12 @@ inline std::vector<SceneSample> compile_movie(const MovieIR& m){
     double pitch=std::atan2(observer_y-target_y,dist);
     head_pitch=std::clamp(pitch,-pitch_limit,pitch_limit);
     gaze_y=std::clamp(pitch/pitch_limit,-1.0,1.0);
+   }
+   for(auto& q:m.poses)if(q.actor==s.id&&t>=q.begin&&t<q.end&&(q.kind=="nod"||q.kind=="shake")){
+    double u=double(t-q.begin)/double(q.end-q.begin);
+    double env=std::sin(pi*u);
+    if(q.kind=="nod")head_pitch+=0.45*q.value.x*env;
+    else head_yaw+=0.55*q.value.x*env*std::sin(2*pi*u);
    }
    lookLayer.kind=PoseLayerKind::Look;lookLayer.source="look_and_blink";
    lookLayer.mask=pose_mask({PoseChannel::HeadYaw,PoseChannel::HeadPitch,PoseChannel::HeadRoll,PoseChannel::GazeX,PoseChannel::GazeY,PoseChannel::Blink});

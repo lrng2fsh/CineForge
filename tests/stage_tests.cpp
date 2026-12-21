@@ -14,7 +14,7 @@ static bool equal(const Stage& a,const Stage& b){
  return true;
 }
 int main(){
- for(auto biome:{"forest","village","mountain","river","interior"}){
+ for(auto biome:{"forest","village","mountain","river","interior","desert"}){
   for(auto seed:{0u,42u,991u,4294967295u}){
    WorldRecipe recipe{biome,seed,"dusk",true};
    auto stage=generate_stage(recipe);
@@ -36,6 +36,9 @@ int main(){
  check(!Navigator(river.obstacles).clear({1,0,-2},{1,0,-7}),"river not walkable");
  auto inside=generate_stage({"interior",123,"day",false});
  check(!Navigator(inside.obstacles).clear({0,0,-5.5},{0,0,-5.5}),"interior wall not walkable");
+ auto desert=generate_stage({"desert",123,"dusk",false});
+ check(desert.parts.size()>10&&!equal(desert,generate_stage({"desert",456,"dusk",false})),"desert stage and seed variation");
+ check(Navigator(desert.obstacles).clear({-6,0,0},{6,0,0}),"desert corridor clearance");
  auto story=plan_text("Scene in village named haven at dusk. Hero walks left. Next scene. Hero waits. Scene in river at dawn with fog. Hero waves. Scene in village named haven at night. Hero says \"Home!\".",12);
  check(story.scenes.size()==4,"location scene count");
  auto& a=story.scenes[0];auto& b=story.scenes[1];auto& c=story.scenes[2];auto& d=story.scenes[3];
