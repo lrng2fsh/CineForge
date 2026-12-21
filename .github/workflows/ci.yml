@@ -27,8 +27,17 @@ jobs:
         run: |
           & .\scripts\generate-windows.ps1 -Prompt 'A hero meets a zombie. The hero says "Stay back!". Next scene. The zombie waves.' -Duration 9 -PlanOnly
           $story = Get-Content -Raw build/director/story.json | ConvertFrom-Json
+          if ($story.schema -ne 'cineforge.story.v1') { throw "Expected versioned story schema" }
           if ($story.scenes.Count -ne 2) { throw "Expected two scenes" }
           if ($story.appearances.zombie.skin[1] -le $story.appearances.zombie.skin[0]) { throw "Expected green zombie" }
+          & .\build\Release\cineforge.exe capabilities --output build\capabilities.json
+          if ($LASTEXITCODE -ne 0) { throw "Capability manifest failed" }
+          $caps = Get-Content -Raw build\capabilities.json | ConvertFrom-Json
+          if ($caps.schema -ne 'cineforge.capabilities.v1' -or $caps.max_actors -ne 8 -or 'strike' -notin $caps.actions) { throw "Capability manifest invalid" }
+          & .\build\Release\cineforge.exe validate-script --prompt 'Alex flies.' --duration 6 --output build\invalid-script.json
+          if ($LASTEXITCODE -eq 0) { throw "Invalid script passed validation" }
+          $invalid = Get-Content -Raw build\invalid-script.json | ConvertFrom-Json
+          if ($invalid.ok -or !$invalid.error) { throw "Validation error report missing" }
       - name: Windows combat planner smoke
         if: runner.os == 'Windows'
         shell: powershell

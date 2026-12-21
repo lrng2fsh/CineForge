@@ -13,6 +13,7 @@
 #include "shots.hpp"
 #include "director.hpp"
 #include "composition.hpp"
+#include "planner.hpp"
 #include <godot_cpp/variant/string.hpp>
 #include <godot_cpp/variant/variant.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
@@ -123,6 +124,7 @@ protected:
   ClassDB::bind_method(D_METHOD("character_asset","recipe"), &CineForgeBridge::character_asset);
   ClassDB::bind_method(D_METHOD("verify_character_imports","recipe"), &CineForgeBridge::verify_character_imports);
  ClassDB::bind_method(D_METHOD("role_contract","role"), &CineForgeBridge::role_contract);
+ ClassDB::bind_method(D_METHOD("capability_manifest"), &CineForgeBridge::capability_manifest);
  ClassDB::bind_method(D_METHOD("compile_scene","document"), &CineForgeBridge::compile_scene);
  ClassDB::bind_method(D_METHOD("encounter","separation","gap","seconds","fps"), &CineForgeBridge::encounter);
  ClassDB::bind_method(D_METHOD("generate_world","seed","count","extent"), &CineForgeBridge::generate_world);
@@ -176,6 +178,21 @@ protected:
    return cineforge::normalize_character_recipe(std::move(r));
  }
 public:
+ Dictionary capability_manifest(){
+  Dictionary out;
+  try{
+   auto c=cineforge::planner_capabilities();
+   auto strings=[](const std::vector<std::string>& values){Array out;for(const auto& value:values)out.append(String(value.c_str()));return out;};
+   out["schema"]=String(c.schema.c_str());out["story_schema"]=String(c.story_schema.c_str());
+   out["actions"]=strings(c.actions);out["biomes"]=strings(c.biomes);out["times"]=strings(c.times);
+   out["weather"]=strings(c.weather);out["object_events"]=strings(c.object_events);
+   out["dialogue_modes"]=strings(c.dialogue_modes);out["grammar_examples"]=strings(c.grammar_examples);
+   out["max_actors"]=static_cast<int64_t>(c.max_actors);out["max_clauses"]=static_cast<int64_t>(c.max_clauses);
+   out["min_duration_seconds"]=static_cast<int64_t>(c.min_duration_seconds);
+   out["max_duration_seconds"]=static_cast<int64_t>(c.max_duration_seconds);
+  }catch(const std::exception&){out.clear();}
+  return out;
+ }
  Dictionary role_contract(String role){
   Dictionary out;
   try{

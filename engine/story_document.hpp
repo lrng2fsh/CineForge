@@ -237,7 +237,9 @@ inline void validate_optional_collections(const Json& scene){
 
 inline Json resolve_story_document(const Json& input){
  using namespace story_document_detail;
- json_check_keys(input,{"appearances","scenes"},"story");
+ json_check_keys(input,{"schema","appearances","scenes"},"story");
+ if(input.has("schema")&&json_string(input.at("schema"),"story schema")!=std::string(kStorySchema))
+  throw std::invalid_argument("unsupported story schema");
  const Json* rootAppearances=input.find("appearances");
  if(rootAppearances){
   if(rootAppearances->kind!=Json::Kind::Object)throw std::invalid_argument("story appearances must be an object");
@@ -253,6 +255,7 @@ inline Json resolve_story_document(const Json& input){
  unsigned storyFps=0;
  bool haveFps=false;
  Json output=Json::object();
+ if(input.has("schema"))output.set("schema",input.at("schema"));
  if(rootAppearances)output.set("appearances",*rootAppearances);
  Json resolvedScenes=Json::array();
  for(std::size_t index=0;index<sceneList.items.size();++index){

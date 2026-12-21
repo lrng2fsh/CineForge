@@ -3,6 +3,7 @@
 #include "capabilities.hpp"
 #include "objects.hpp"
 #include "stage.hpp"
+#include "story.hpp"
 #include "director.hpp"
 #include <map>
 #include <string_view>

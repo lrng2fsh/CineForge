@@ -1,7 +1,9 @@
 #pragma once
 #include "objects.hpp"
 #include "director.hpp"
+#include <string_view>
 namespace cineforge {
+inline constexpr std::string_view kStorySchema="cineforge.story.v1";
 struct StoryScene { std::string id,location; MovieIR movie; std::vector<ObjectIR> objects; std::vector<ObjectEvent> events; std::vector<DialogueCue> dialogue; };
 struct StoryClip { std::string id,location; std::vector<SceneSample> frames; std::vector<std::vector<ObjectSample>> objects; };
 struct StorySpot { Vec3 position{0,0,0}; double yaw=0; };

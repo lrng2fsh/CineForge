@@ -385,7 +385,7 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
 }
 std::string story_json(const TextStory& story){
  std::ostringstream o;o.imbue(std::locale::classic());o<<std::setprecision(10);
- o<<"{\n  \"appearances\": {";bool first=true;
+ o<<"{\n  \"schema\":\""<<kStorySchema<<"\",\n  \"appearances\": {";bool first=true;
  for(auto& [id,r]:story.appearances){
   if(!first)o<<',';
   first=false;

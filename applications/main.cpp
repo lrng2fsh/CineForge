@@ -1,4 +1,5 @@
 #include "core.hpp"
+#include "planner.hpp"
 #include "story_document.hpp"
 #include "text_director.hpp"
 #include <charconv>
@@ -61,6 +62,51 @@ int main(int argc,char** argv){
    write_text_file(std::filesystem::path(output),json);
    std::cout<<"Story plan: "<<output<<'\n';return 0;
   }
+  if(command=="capabilities"){
+   std::string output;
+   for(int i=2;i<argc;i+=2){
+    if(i+1>=argc)throw std::invalid_argument("missing argument value");
+    std::string key=argv[i],value=argv[i+1];
+    if(key=="--output"){
+     if(!output.empty())throw std::invalid_argument("duplicate output");
+     output=value;
+    }else throw std::invalid_argument("unknown option: "+key);
+   }
+   auto json=cineforge::capabilities_json();
+   if(output.empty())std::cout<<json<<'\n';
+   else{write_text_file(std::filesystem::path(output),json);std::cout<<"Capabilities: "<<output<<'\n';}
+   return 0;
+  }
+  if(command=="validate-script"){
+   std::string prompt,output;
+   unsigned duration=12;bool supplied=false,duration_supplied=false;
+   for(int i=2;i<argc;i+=2){
+    if(i+1>=argc)throw std::invalid_argument("missing argument value");
+    std::string key=argv[i],value=argv[i+1];
+    if(key=="--prompt"||key=="--prompt-file"){
+     if(supplied)throw std::invalid_argument("provide only one prompt");
+     supplied=true;
+     if(key=="--prompt")prompt=value;
+     else prompt=read_text_file(std::filesystem::path(value),16003,"cannot read prompt file");
+    }else if(key=="--duration"){
+     if(duration_supplied)throw std::invalid_argument("duplicate duration");
+     duration_supplied=true;
+     auto [ptr,ec]=std::from_chars(value.data(),value.data()+value.size(),duration);
+     if(ec!=std::errc{}||ptr!=value.data()+value.size())throw std::invalid_argument("invalid duration");
+    }else if(key=="--output"){
+     if(!output.empty())throw std::invalid_argument("duplicate output");
+     output=value;
+    }else throw std::invalid_argument("unknown option: "+key);
+   }
+   if(!supplied)throw std::invalid_argument("prompt required");
+   auto result=cineforge::validate_script(prompt,duration);
+   auto json=cineforge::write_json(cineforge::script_validation_json_value(result));
+   if(output.empty())std::cout<<json<<'\n';
+   else write_text_file(std::filesystem::path(output),json);
+   if(!result.ok){std::cerr<<"Validation failed: "<<result.error<<'\n';return 1;}
+   std::cout<<"Validation passed: "<<result.scenes<<" scenes, "<<result.frames<<" frames\n";
+   return 0;
+  }
   if(command=="resolve-story"){
    std::string input,output;
    for(int i=2;i<argc;i+=2){
@@ -80,6 +126,6 @@ int main(int argc,char** argv){
    write_text_file(std::filesystem::path(output),resolved);
    std::cout<<"Resolved story: "<<output<<'\n';return 0;
   }
-  throw std::invalid_argument("usage: cineforge plan --prompt TEXT | --prompt-file PATH [--duration SECONDS] --output PATH | cineforge resolve-story --input PATH --output PATH");
+  throw std::invalid_argument("usage: cineforge plan --prompt TEXT | --prompt-file PATH [--duration SECONDS] --output PATH | cineforge capabilities [--output PATH] | cineforge validate-script --prompt TEXT | --prompt-file PATH [--duration SECONDS] [--output PATH] | cineforge resolve-story --input PATH --output PATH");
  }catch(const std::exception& e){std::cerr<<"CineForge: "<<e.what()<<'\n';return 1;}
 }

@@ -94,6 +94,16 @@ func _run():
 		if not bridge.character_asset(invalid[i]).is_empty():
 			_fail(6, "Invalid recipe accepted by bridge at index " + str(i))
 			return
+	# Capability discovery exposes planner actions/limits without loading arbitrary code.
+	var capabilities: Dictionary = bridge.capability_manifest()
+	if str(capabilities.get("schema", "")) != "cineforge.capabilities.v1" \
+		or str(capabilities.get("story_schema", "")) != "cineforge.story.v1" \
+		or int(capabilities.get("max_actors", 0)) != 8 \
+		or "move" not in capabilities.get("actions", []) or "strike" not in capabilities.get("actions", []) \
+		or "desert" not in capabilities.get("biomes", []) or "rain" not in capabilities.get("weather", []) \
+		or (capabilities.get("grammar_examples", []) as Array).is_empty():
+		_fail(25, "Capability manifest discovery failed")
+		return
 	# Role contracts are exposed to the adapter and enforced in compile_scene.
 	var guardian_contract: Dictionary = bridge.role_contract("guardian")
 	if guardian_contract.is_empty() or absf(float(guardian_contract.get("head_yaw_limit", 0.0)) - 0.8) > 0.0001 \

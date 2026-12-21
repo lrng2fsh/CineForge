@@ -1,7 +1,10 @@
 #pragma once
 #include "navigation.hpp"
+#include <algorithm>
 #include <cstdint>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace cineforge {
 struct WorldRecipe {
@@ -19,10 +22,25 @@ struct Stage {
  std::vector<NavObstacle> obstacles;
  std::vector<StageLight> lights;
 };
+inline const std::vector<std::string>& supported_biomes(){
+ static const std::vector<std::string> values{"forest","village","mountain","river","desert","interior"};
+ return values;
+}
+inline const std::vector<std::string>& supported_times(){
+ static const std::vector<std::string> values{"day","dawn","dusk","night"};
+ return values;
+}
+inline const std::vector<std::string>& supported_weather(){
+ static const std::vector<std::string> values{"clear","rain","snow"};
+ return values;
+}
 inline void validate_world(const WorldRecipe& r){
- if(r.biome!="forest"&&r.biome!="village"&&r.biome!="mountain"&&r.biome!="river"&&r.biome!="interior"&&r.biome!="desert")throw std::invalid_argument("unknown world biome");
- if(r.time!="day"&&r.time!="dawn"&&r.time!="dusk"&&r.time!="night")throw std::invalid_argument("unknown time of day");
- if(r.weather!="clear"&&r.weather!="rain"&&r.weather!="snow")throw std::invalid_argument("unknown weather");
+ auto contains=[](const std::vector<std::string>& values,const std::string& value){
+  return std::find(values.begin(),values.end(),value)!=values.end();
+ };
+ if(!contains(supported_biomes(),r.biome))throw std::invalid_argument("unknown world biome");
+ if(!contains(supported_times(),r.time))throw std::invalid_argument("unknown time of day");
+ if(!contains(supported_weather(),r.weather))throw std::invalid_argument("unknown weather");
 }
 inline std::uint32_t location_seed(std::string_view id){
  if(id=="forest")return 42;
