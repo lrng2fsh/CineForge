@@ -87,6 +87,13 @@ class ChallengeTests(unittest.TestCase):
         self.assertEqual(len(multi), 1)
         self.assertEqual(set(multi[0]["styles"]), {"voxel", "cartoon"})
 
+    def test_environment_showcase(self):
+        data = load(ROOT / "examples" / "environment-showcase.json")
+        self.assertEqual(data["schema"], "cineforge.story.v1")
+        styles = [scene.get("visual_style") for scene in data["scenes"]]
+        self.assertEqual(styles, ["voxel", "lowpoly", "cartoon"])
+        self.assertTrue((ROOT / "integrations" / "godot" / "demo" / "environment_fx.gd").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

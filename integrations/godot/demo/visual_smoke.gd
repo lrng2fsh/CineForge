@@ -347,5 +347,100 @@ func _run():
 		push_error("Cartoon prop provider failed")
 		quit(37)
 		return
+	# Ambient environment details: deterministic bounded clouds, flowers,
+	# animated stream ripples/ducks, birds, butterflies and night fireflies.
+	var env_script = preload("res://environment_fx.gd").new()
+	var env_parent := Node3D.new()
+	root.add_child(env_parent)
+	var forest_day := {"biome": "forest", "time": "day", "weather": "clear", "parts": []}
+	var forest_env: Node3D = env_script.add_environment(env_parent, "voxel", forest_day, 42, style)
+	if forest_env == null or int(forest_env.get_meta("cloud_count", 0)) != 8 or int(forest_env.get_meta("flower_count", 0)) != 24 \
+		or int(forest_env.get_meta("bird_count", 0)) != 6 or int(forest_env.get_meta("butterfly_count", 0)) != 8 \
+		or int(forest_env.get_meta("firefly_count", 0)) != 0 or int(forest_env.get_meta("ripple_count", 0)) != 0:
+		push_error("Forest day environment detail counts failed")
+		quit(41)
+		return
+	if env_parent.get_child_count() > 8:
+		push_error("Unexpected environment parent child count")
+		quit(41)
+		return
+	var mesh_count := 0
+	for item in forest_env.get_children():
+		for part in item.get_children():
+			if part is MeshInstance3D:
+				mesh_count += 1
+				if part.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+					push_error("Environment detail casts shadows")
+					quit(42)
+					return
+	if mesh_count < 100 or mesh_count > 180:
+		push_error("Environment detail mesh count out of bounds: " + str(mesh_count))
+		quit(42)
+		return
+	env_script.update_environment(forest_env, 12)
+	var before_positions: Array = []
+	for item in forest_env.get_children():
+		before_positions.append(item.position)
+	env_script.update_environment(forest_env, 12)
+	var after_positions: Array = []
+	for item in forest_env.get_children():
+		after_positions.append(item.position)
+	if before_positions != after_positions:
+		push_error("Environment detail motion is not deterministic")
+		quit(43)
+		return
+	env_script.update_environment(forest_env, 13)
+	var moved := false
+	for i in forest_env.get_child_count():
+		if forest_env.get_child(i).position != before_positions[i]:
+			moved = true
+			break
+	if not moved:
+		push_error("Environment detail motion did not animate")
+		quit(43)
+		return
+	var river_stage := {"biome": "river", "time": "dawn", "weather": "clear", "parts": [{"surface": "water", "position": Vector3(0, 0.025, -5.1), "size": Vector3(64, 0.05, 2.8)}]}
+	var river_env: Node3D = env_script.add_environment(env_parent, "lowpoly", river_stage, 42, style)
+	if int(river_env.get_meta("ripple_count", 0)) != 18 or int(river_env.get_meta("duck_count", 0)) != 3:
+		push_error("River stream/duck detail counts failed")
+		quit(44)
+		return
+	var night_stage_details := {"biome": "forest", "time": "night", "weather": "clear", "parts": []}
+	var night_env: Node3D = env_script.add_environment(env_parent, "cartoon", night_stage_details, 42, style)
+	if int(night_env.get_meta("firefly_count", 0)) != 12 or int(night_env.get_meta("butterfly_count", 0)) != 0 \
+		or int(night_env.get_meta("cloud_count", 0)) != 8:
+		push_error("Night environment detail counts failed")
+		quit(45)
+		return
+	var near_camera := Camera3D.new()
+	env_parent.add_child(near_camera)
+	var firefly_node: Node3D = null
+	for child in night_env.get_children():
+		if str(child.get_meta("fx_kind", "")) == "firefly":
+			firefly_node = child
+			break
+	if firefly_node == null:
+		push_error("Missing firefly detail")
+		quit(45)
+		return
+	near_camera.position = firefly_node.position
+	env_script.update_environment(night_env, 10, near_camera)
+	if firefly_node.visible:
+		push_error("Near-camera insect detail was not culled")
+		quit(45)
+		return
+	near_camera.position = Vector3(0, 30, 0)
+	env_script.update_environment(night_env, 10, near_camera)
+	if not firefly_node.visible:
+		push_error("Distant insect detail stayed hidden")
+		quit(45)
+		return
+	var interior_stage := {"biome": "interior", "time": "night", "weather": "clear", "parts": []}
+	var interior_env: Node3D = env_script.add_environment(env_parent, "voxel", interior_stage, 42, style)
+	if int(interior_env.get_meta("cloud_count", 0)) != 0 or int(interior_env.get_meta("flower_count", 0)) != 0 \
+		or int(interior_env.get_meta("bird_count", 0)) != 0 or int(interior_env.get_meta("firefly_count", 0)) != 0:
+		push_error("Interior environment details should be omitted")
+		quit(46)
+		return
 	print("CineForge visual smoke passed")
 	quit()

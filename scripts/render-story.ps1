@@ -185,6 +185,7 @@ try{
   "integrations/godot/demo/style_voxel.gd",
   "integrations/godot/demo/style_lowpoly.gd",
   "integrations/godot/demo/style_cartoon.gd",
+  "integrations/godot/demo/environment_fx.gd",
   "scripts/render-story.ps1",
   "scripts/render-windows.ps1",
   "scripts/mix-dialogue-audio.py",

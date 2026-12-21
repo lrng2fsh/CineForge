@@ -9,6 +9,7 @@ var frames: Array
 var index := 0
 var dialogue = preload("res://dialogue.gd").new()
 var visuals = preload("res://visual_style.gd").new()
+var environment_fx = preload("res://environment_fx.gd").new()
 var style_providers: Dictionary = {
 	"voxel": preload("res://style_voxel.gd").new(),
 	"lowpoly": preload("res://style_lowpoly.gd").new(),
@@ -17,6 +18,7 @@ var style_providers: Dictionary = {
 var active_style_provider = null
 var weather_fx: Node3D = null
 var torch_fx: Node3D = null
+var environment_root: Node3D = null
 var music_player: AudioStreamPlayer = null
 var sfx_events: Array = []
 var fade_layer: CanvasLayer
@@ -217,6 +219,7 @@ func _ready():
 	visuals.add_lighting(self, stage.time, stage.biome == "interior", stage.fog)
 	weather_fx = visuals.add_weather(self, str(stage.get("weather", "clear")), int(recipe_doc.get("seed", 42)))
 	torch_fx = visuals.add_torch_fx(self, stage.lights, int(recipe_doc.get("seed", 42)))
+	environment_root = environment_fx.add_environment(self, style_name, stage, int(recipe_doc.get("seed", 42)), visuals)
 	fade_layer = CanvasLayer.new()
 	fade_layer.layer = 20
 	add_child(fade_layer)
@@ -233,6 +236,7 @@ func _process(_delta):
 	camera.look_at(f.target)
 	visuals.update_weather(weather_fx, index)
 	visuals.update_torch_fx(torch_fx, index)
+	environment_fx.update_environment(environment_root, index, camera)
 	var fade_color: Color = f.get("fade_color", Color(0, 0, 0))
 	fade_rect.color = Color(fade_color.r, fade_color.g, fade_color.b, clampf(float(f.get("fade", 0.0)), 0.0, 1.0))
 	for j in actors.size():

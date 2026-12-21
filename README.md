@@ -31,3 +31,6 @@ Original procedural voxel remains the default. See [Style providers](docs/STYLE_
 ## Creator workflow and benchmarks
 See [Creator workflow](docs/CREATOR_WORKFLOW.md) for `scripts/studio.ps1` (libraries, new/preview/edit/render), the native `story-info`/`story-edit` commands, and the 20-story 60-second challenge benchmark runner (`benchmarks/challenge-20.json`).
 
+## Environment details
+[Environment details](docs/ENVIRONMENT_DETAILS.md) documents the original procedural clouds, flowers, stream ripples/ducks, birds, butterflies and night fireflies added across voxel, low-poly and cartoon styles.
+
