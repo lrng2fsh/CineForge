@@ -174,6 +174,10 @@ int main(){
    check(styleScene.at("scenes").items[0].at("visual_style").text==styleName,"resolver visual style");
   }
   rejects([&]{resolve_story_json(R"({"scenes":[{"id":"s","location":"park","version":1,"fps":30,"ticks":30,"visual_style":"unknown","actors":[{"id":"hero","start":[0,0,0]}],"actions":[]}]})");},"unknown visual style accepted");
+  // Creature set-piece behavior directives are validated and preserved.
+  auto creatureScene=resolve_story_json(R"({"scenes":[{"id":"c","location":"park","version":1,"fps":30,"ticks":30,"set_assets":[{"kind":"dragon","position":[0,0,-3],"color":[0.3,0.5,0.3],"scale":0.7,"behavior":"guard"},{"kind":"castle","position":[0,0,-7],"scale":0.8,"behavior":"idle"}],"actors":[{"id":"hero","start":[0,0,0]}],"actions":[]}]})");
+  check(parse_json(creatureScene).at("scenes").items[0].at("set_assets").items[0].at("behavior").text=="guard","set asset behavior preserved");
+  rejects([&]{resolve_story_json(R"({"scenes":[{"id":"c","location":"park","version":1,"fps":30,"ticks":30,"set_assets":[{"kind":"dragon","behavior":"berserk"}],"actors":[{"id":"hero","start":[0,0,0]}],"actions":[]}]})");},"unknown set asset behavior accepted");
 
   // Navigation is validated through the same obstacle-aware route used by the renderer.
   const char* navSource=R"({

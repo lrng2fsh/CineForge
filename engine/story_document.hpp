@@ -170,12 +170,13 @@ inline void append_obstacles(const Json& scene,std::vector<NavObstacle>& obstacl
   const Json& list=scene.at("set_assets");
   if(list.kind!=Json::Kind::Array||list.items.size()>224)throw std::invalid_argument("set_assets must be an array of at most 224 entries");
   for(const Json& entry:list.items){
-   json_check_keys(entry,{"kind","position","color","scale","yaw"},"set asset");
+   json_check_keys(entry,{"kind","position","color","scale","yaw","behavior"},"set asset");
    std::string kind=json_string(entry.at("kind"),"asset kind");
    Vec3 position=entry.has("position")?read_vec3(entry.at("position"),"asset position"):Vec3{0,0,0};
    Vec3 rgb=entry.has("color")?read_vec3(entry.at("color"),"asset color"):Vec3{0.5,0.4,0.3};
    double scale=entry.has("scale")?json_number(entry.at("scale"),"asset scale"):1.0;
    if(entry.has("yaw"))(void)json_number(entry.at("yaw"),"asset yaw");
+    if(entry.has("behavior")){const auto behavior=json_string(entry.at("behavior"),"asset behavior");if(behavior!="guard"&&behavior!="patrol"&&behavior!="idle")throw std::invalid_argument("unsupported asset behavior: "+behavior);}
    auto parts=prop_asset(kind,scale,{rgb.x,rgb.y,rgb.z});
    obstacles.push_back({position,asset_footprint(parts)});
   }
@@ -284,6 +285,10 @@ inline Json resolve_story_document(const Json& input){
    validate_optional_collections(scene);
    validate_scene_audio(scene,ticks);
    validate_visual_style(scene);
+   if(scene.has("set_assets")||scene.has("layout")){
+    std::vector<NavObstacle> assetValidation;
+    append_obstacles(scene,assetValidation);
+   }
    if(scene.has("appearances"))(void)read_roles(nullptr,scene);
    if(rootAppearances)scene.set("appearances",*rootAppearances);
    WorldRecipe world=read_world(scene);

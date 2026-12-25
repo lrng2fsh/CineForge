@@ -261,7 +261,24 @@ func _update_wings(node: Node3D, tick: int, phase: float, amplitude: float, spee
 			var side: float = float(child.get_meta("wing_side"))
 			child.rotation.z = side * (0.18 + amplitude * absf(flap))
 
-func update_environment(root: Node3D, tick: int, camera: Camera3D = null) -> void:
+func _flee_offset(position: Vector3, actor_positions: Array, radius: float) -> Vector3:
+	var nearest: float = -1.0
+	var away := Vector3.ZERO
+	for p in actor_positions:
+		if p is Vector3:
+			var d: float = Vector2(position.x - p.x, position.z - p.z).length()
+			if d < radius and (nearest < 0.0 or d < nearest):
+				nearest = d
+				away = Vector3(position.x - p.x, 0.0, position.z - p.z)
+				if away.length() > 0.001:
+					away = away.normalized()
+				else:
+					away = Vector3.RIGHT
+	if nearest < 0.0:
+		return Vector3.ZERO
+	return away * (radius - nearest) * 0.75
+
+func update_environment(root: Node3D, tick: int, camera: Camera3D = null, actor_positions: Array = []) -> void:
 	if root == null:
 		return
 	for child in root.get_children():
@@ -283,20 +300,32 @@ func update_environment(root: Node3D, tick: int, camera: Camera3D = null) -> voi
 			"duck":
 				var range_d: float = float(child.get_meta("range_x"))
 				var offset_d: float = float(child.get_meta("offset")) + float(tick) * 0.018
-				child.position = Vector3(float(child.get_meta("center_x")) - float(child.get_meta("half_x")) + fposmod(offset_d, range_d), float(child.get_meta("base_y")) + 0.016 * sin(float(tick) * 0.09 + float(child.get_meta("phase"))), float(child.get_meta("base_z")))
+				var duck_pos := Vector3(float(child.get_meta("center_x")) - float(child.get_meta("half_x")) + fposmod(offset_d, range_d), float(child.get_meta("base_y")) + 0.016 * sin(float(tick) * 0.09 + float(child.get_meta("phase"))), float(child.get_meta("base_z")))
+				duck_pos += _flee_offset(duck_pos, actor_positions, 2.8)
+				child.position = duck_pos
 				child.rotation.z = 0.05 * sin(float(tick) * 0.07 + float(child.get_meta("phase")))
 			"bird":
 				var angle_b: float = float(child.get_meta("base_angle")) + float(tick) * float(child.get_meta("speed"))
 				var radius_b: float = float(child.get_meta("radius"))
-				child.position = Vector3(cos(angle_b) * radius_b, float(child.get_meta("base_y")) + 0.35 * sin(float(tick) * 0.035 + float(child.get_meta("phase"))), sin(angle_b) * radius_b)
+				var bird_pos := Vector3(cos(angle_b) * radius_b, float(child.get_meta("base_y")) + 0.35 * sin(float(tick) * 0.035 + float(child.get_meta("phase"))), sin(angle_b) * radius_b)
+				var bird_alert: float = 0.0
+				for p in actor_positions:
+					if p is Vector3 and Vector2(p.x, p.z).length() < 4.0:
+						bird_alert = 1.0
+				bird_pos.y += 0.6 * bird_alert
+				child.position = bird_pos
 				child.rotation.y = -angle_b
-				_update_wings(child, tick, float(child.get_meta("phase")), 0.65, 0.28)
+				_update_wings(child, tick, float(child.get_meta("phase")), 0.65 + 0.20 * bird_alert, 0.28 + 0.25 * bird_alert)
 			"butterfly":
 				var angle_t: float = float(tick) * float(child.get_meta("speed")) + float(child.get_meta("phase"))
 				var radius_t: float = float(child.get_meta("radius"))
-				child.position = Vector3(float(child.get_meta("base_x")) + cos(angle_t) * radius_t, float(child.get_meta("base_y")) + 0.12 * sin(float(tick) * 0.17 + float(child.get_meta("phase")) * 2.0), float(child.get_meta("base_z")) + sin(angle_t) * radius_t)
+				var butterfly_pos := Vector3(float(child.get_meta("base_x")) + cos(angle_t) * radius_t, float(child.get_meta("base_y")) + 0.12 * sin(float(tick) * 0.17 + float(child.get_meta("phase")) * 2.0), float(child.get_meta("base_z")) + sin(angle_t) * radius_t)
+				butterfly_pos += _flee_offset(butterfly_pos, actor_positions, 1.9)
+				child.position = butterfly_pos
 				child.rotation.y = -angle_t
 				_update_wings(child, tick, float(child.get_meta("phase")), 0.85, 0.55)
 			"firefly":
 				var phase_f: float = float(child.get_meta("phase"))
-				child.position = Vector3(float(child.get_meta("base_x")) + 0.42 * sin(float(tick) * 0.038 + phase_f), float(child.get_meta("base_y")) + 0.22 * sin(float(tick) * 0.066 + phase_f * 1.7), float(child.get_meta("base_z")) + 0.42 * cos(float(tick) * 0.033 + phase_f * 1.3))
+				var firefly_pos := Vector3(float(child.get_meta("base_x")) + 0.42 * sin(float(tick) * 0.038 + phase_f), float(child.get_meta("base_y")) + 0.22 * sin(float(tick) * 0.066 + phase_f * 1.7), float(child.get_meta("base_z")) + 0.42 * cos(float(tick) * 0.033 + phase_f * 1.3))
+				firefly_pos += _flee_offset(firefly_pos, actor_positions, 1.5)
+				child.position = firefly_pos
