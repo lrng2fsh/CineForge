@@ -166,7 +166,7 @@ Parsed parse(std::string_view prompt){
    if(declaredObjects.count(id))throw std::invalid_argument("name already used by object: "+id);
    constexpr Color palette[]={{0.22,0.58,0.30},{0.72,0.24,0.22},{0.24,0.42,0.78},{0.60,0.34,0.75}};
    size_t index=p.dragons.size();
-   Vec3 start{index%2==0?-3.8:3.8,2.3,-2.8};
+   Vec3 start{index%2==0?-3.8:3.8,2.3,-1.8};
    p.dragons.push_back({id,start,palette[index%4]});
    continue;
   }
@@ -381,7 +381,27 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
     if(beat.verb=="fly"){
      Vec3 q=dpos;q.x+=beat.target=="left"?-2.5:2.5;
      if(std::abs(q.x)>7)throw std::invalid_argument("dragon flight exceeds stage");
-     scene.creature_actions.push_back({beat.actor,"move",cursor,end,true,q});dpos=q;
+     std::vector<Vec3> path;
+     try{
+      path=nav.route({dpos.x,0,dpos.z},{q.x,0,q.z});
+     }catch(const std::invalid_argument& error){
+      throw std::invalid_argument("dragon flight blocked by scenery: "+beat.actor+" ("+error.what()+")");
+     }
+     if(path.size()<=2){
+      scene.creature_actions.push_back({beat.actor,"move",cursor,end,true,q});dpos=q;
+     }else{
+      unsigned segments=static_cast<unsigned>(path.size()-1),duration=end-cursor;
+      if(duration<segments)throw std::invalid_argument("dragon flight has insufficient ticks");
+      double total=0;for(size_t i=1;i<path.size();++i)total+=planar_distance(path[i-1],path[i]);
+      unsigned previous=cursor;double cumulative=0;
+      for(unsigned i=1;i<=segments;++i){
+       cumulative+=planar_distance(path[i-1],path[i]);
+       unsigned segEnd=i==segments?end:std::clamp(cursor+static_cast<unsigned>(std::round(duration*cumulative/total)),previous+1,end-(segments-i));
+       Vec3 waypoint{path[i].x,dpos.y,path[i].z};
+       scene.creature_actions.push_back({beat.actor,"move",previous,segEnd,true,waypoint});
+       previous=segEnd;dpos=waypoint;
+      }
+     }
     }else if(beat.verb=="fly_up"){
      Vec3 q=dpos;q.y+=1.8;
      if(q.y>8)throw std::invalid_argument("dragon flight exceeds stage height");
