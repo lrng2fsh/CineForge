@@ -181,6 +181,7 @@ Parsed parse(std::string_view prompt){
    else if(tail=="flies up"){b.verb="fly_up";}
    else if(tail=="breathes fire"){b.verb="breath";}
    else if(tail.starts_with("breathes fire at ")){b.verb="breath";b.target=reference(tail.substr(17));}
+   else if(tail.starts_with("attacks ")){b.verb="attack";b.target=reference(tail.substr(8));}
    else if(tail.starts_with("faces ")){b.verb="face";b.target=reference(tail.substr(6));}
    else if(tail=="roars"){b.verb="roar";}
    else if(tail=="takes off"){b.verb="takeoff";}
@@ -407,6 +408,14 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
      if(q.y>8)throw std::invalid_argument("dragon flight exceeds stage height");
      scene.creature_actions.push_back({beat.actor,"move",cursor,end,true,q});dpos=q;
     }else if(beat.verb=="breath")scene.creature_actions.push_back({beat.actor,"breath",cursor,end,false,{0,0,0},beat.target});
+    else if(beat.verb=="attack"){
+     if(beat.target==beat.actor)throw std::invalid_argument("dragon cannot attack itself");
+     if(!present.count(beat.target)||!present.at(beat.target))throw std::invalid_argument("absent actor cannot be attacked: "+beat.target);
+     if(downed.count(beat.target)&&downed.at(beat.target))throw std::invalid_argument("target already downed: "+beat.target);
+     scene.creature_actions.push_back({beat.actor,"breath",cursor,end,false,{0,0,0},beat.target});
+     action("fall",beat.target,cursor,std::min(end,cursor+30u),{0,0,0});
+     downed[beat.target]=true;
+    }
     else if(beat.verb=="face")scene.creature_actions.push_back({beat.actor,"face",cursor,end,false,{0,0,0},beat.target});
     else if(beat.verb=="roar")scene.creature_actions.push_back({beat.actor,"roar",cursor,end});
     else if(beat.verb=="takeoff")scene.creature_actions.push_back({beat.actor,"takeoff",cursor,end});

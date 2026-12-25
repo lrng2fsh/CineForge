@@ -67,6 +67,14 @@ int main(){
   check(dragonScene.at("set_assets").items.size()==1&&dragonScene.at("set_assets").items[0].at("id").text=="ember","planner dragon asset");
   check(dragonScene.at("creature_actions").items.size()==4&&dragonScene.at("creature_actions").items[0].at("kind").text=="move"&&dragonScene.at("creature_actions").items[2].at("kind").text=="breath"&&dragonScene.at("creature_actions").items[2].at("target").text=="brann","planner dragon actions");
   (void)parse_json(resolve_story_json(story_json(dragon)));
+  // A directed dragon attack knocks down a targeted actor, who can later recover.
+  auto dragonAttack=plan_text("Scene in mountain named citadel at day. A guardian named Brann. A dragon named Ember. Brann waves. Ember attacks Brann. Brann recovers.",10);
+  auto attackDoc=parse_json(story_json(dragonAttack));
+  auto attackScene=attackDoc.at("scenes").items[0];
+  bool hasFall=false,hasRecover=false;
+  for(auto& action:attackScene.at("actions").items){if(action.at("kind").text=="fall")hasFall=true;if(action.at("kind").text=="recover")hasRecover=true;}
+  if(!hasFall||!hasRecover||attackScene.at("creature_actions").items[0].at("target").text!="brann")throw std::runtime_error("dragon attack knockdown");
+  (void)parse_json(resolve_story_json(story_json(dragonAttack)));
   // Dragon positions persist when revisiting the same location.
   auto dragonRevisit=plan_text("Scene in mountain named citadel at day. A guardian named Brann. A dragon named Ember. Brann waves. Ember flies left. Scene in village named haven at dusk. Brann waves. Scene in mountain named citadel at day. Brann waves. Ember roars.",12);
   auto revisitDoc=parse_json(story_json(dragonRevisit));
