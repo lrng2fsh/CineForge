@@ -8,3 +8,12 @@ Language validation uses [LANGUAGE_REGISTRY.md](LANGUAGE_REGISTRY.md) (`config/s
 Supply matching routes for each requested language. Piper requires an installed executable and models; OpenAI requires `OPENAI_API_KEY` and network access, and sends dialogue text to the provider. Language and voice quality depend on provider support. Translations are supplied in JSON, not automatically generated. Speech that exceeds the scheduled window is rejected rather than clipped. Extend the dialogue window if needed. Cached WAVs are keyed by provider, language, resolved voice and text. No credentials are stored.
 
 **Verification/blockers:** 9 offline Python tests use a fake WAV provider (`tests/speech_provider_tests.py`) covering style/actor routing, legacy maps, per-line overrides, schema/missing-route errors, dialogue-mode toggles, visemes, peak normalization, and the Hmong registry gate; no Piper executable/models or `OPENAI_API_KEY` is available in this local environment, so real Piper/OpenAI execution remains unverified and no network/API charges were incurred. End-to-end local AV mux was verified with a synthetic offline WAV fixture through `render-story.ps1` (see EXPERIMENTS.md).
+
+
+## Local Windows SAPI provider
+
+For offline local dialogue on Windows, `scripts/apply-windows-speech.py` synthesizes every story scene's dialogue lines using `System.Speech` through the `sapi` provider in `synthesize-dialogue.py`. No network or API key is used; voices must already be installed (for example Microsoft David/Zira Desktop). It uses `config/voice_map_windows_sapi.json` (`deep` -> David, other styles -> Zira), peak-normalizes WAVs under `integrations/godot/demo/audio/generated/speech/`, retries with faster SAPI rate when a line exceeds its scheduled cue, and attaches `voice`, `audio`, `amplitudes` and `visemes` fields. `examples/spoken-dialogue-showcase.json` was prepared and rendered with spoken line "The dragon answers!" plus music/SFX: 300 frames 640x360 decode OK, 388,644 bytes, mean audio -18.2 dB / max -1.4 dB. This verifies local SAPI speech output/mux, not phoneme-exact lip-sync; Hmong and external Piper/OpenAI remain unverified.
+
+```powershell
+python scripts\apply-windows-speech.py story.json spoken-story.json
+```
