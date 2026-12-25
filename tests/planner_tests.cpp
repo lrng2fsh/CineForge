@@ -67,6 +67,12 @@ int main(){
   check(dragonScene.at("set_assets").items.size()==1&&dragonScene.at("set_assets").items[0].at("id").text=="ember","planner dragon asset");
   check(dragonScene.at("creature_actions").items.size()==4&&dragonScene.at("creature_actions").items[0].at("kind").text=="move"&&dragonScene.at("creature_actions").items[2].at("kind").text=="breath"&&dragonScene.at("creature_actions").items[2].at("target").text=="brann","planner dragon actions");
   (void)parse_json(resolve_story_json(story_json(dragon)));
+  // Dragon positions persist when revisiting the same location.
+  auto dragonRevisit=plan_text("Scene in mountain named citadel at day. A guardian named Brann. A dragon named Ember. Brann waves. Ember flies left. Scene in village named haven at dusk. Brann waves. Scene in mountain named citadel at day. Brann waves. Ember roars.",12);
+  auto revisitDoc=parse_json(story_json(dragonRevisit));
+  auto firstAsset=revisitDoc.at("scenes").items[0].at("set_assets").items[0];
+  auto revisitAsset=revisitDoc.at("scenes").items[2].at("set_assets").items[0];
+  if(firstAsset.at("position").items[0].text!="-3.8"||revisitAsset.at("position").items[0].text!="-6.3")throw std::runtime_error("dragon revisit position persistence");
   std::cout<<"planner tests passed\n";return 0;
  }catch(const std::exception& e){std::cerr<<"planner tests failed: "<<e.what()<<'\n';return 1;}
 }

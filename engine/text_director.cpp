@@ -300,6 +300,7 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
  struct ObjectPlan { std::string id,owner,location; Vec3 position{0,0,0}; bool known=false; };
  std::map<std::string,ObjectPlan> objectStates;
  std::map<std::string,bool> present,presenceInitialized;
+ std::map<std::string,std::map<std::string,Vec3>> locationDragonPositions;
  for(size_t i=0;i<p.cast.size();++i){
   auto& a=p.cast[i];
   cast_registry.add(a.id,appearance(a,i));
@@ -318,7 +319,12 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
  for(auto& spec:p.scenes){
   TextScene scene;scene.location=spec.location;scene.world=spec.world;
   std::map<std::string,Vec3> dragonPositions;
-  for(auto& d:p.dragons){scene.creatures.push_back({d.id,d.start,d.color});dragonPositions[d.id]=d.start;}
+  auto& locDragonPositions=locationDragonPositions[spec.location];
+  for(auto& d:p.dragons){
+   Vec3 start=locDragonPositions.count(d.id)?locDragonPositions.at(d.id):d.start;
+   dragonPositions[d.id]=start;
+   scene.creatures.push_back({d.id,start,d.color});
+  }
   auto& locPositions=locationPositions[spec.location];
   auto& locYaws=locationYaws[spec.location];
   std::map<std::string,Vec3> positions;
@@ -494,6 +500,7 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
   }
   for(auto& a:scene.movie.actors)if(!nav.clear(a.start,a.start))throw std::invalid_argument("blocked actor start");
   for(auto& id:sceneActive){locPositions[id]=positions.at(id);locYaws[id]=yaws.at(id);}
+  for(auto& [id,pos]:dragonPositions)locDragonPositions[id]=pos;
   std::vector<DialogueCue> cues;
   for(auto& l:scene.dialogue)cues.push_back(l.cue);
   (void)plan_shots(scene.movie,cues);
