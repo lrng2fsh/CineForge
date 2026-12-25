@@ -103,6 +103,7 @@ func _run():
 		or "desert" not in capabilities.get("biomes", []) or "rain" not in capabilities.get("weather", []) \
 		or "voxel" not in capabilities.get("visual_styles", []) or "lowpoly" not in capabilities.get("visual_styles", []) \
 		or "cartoon" not in capabilities.get("visual_styles", []) \
+		or (capabilities.get("creatures", []) as Array).is_empty() \
 		or (capabilities.get("grammar_examples", []) as Array).is_empty():
 		_fail(25, "Capability manifest discovery failed")
 		return

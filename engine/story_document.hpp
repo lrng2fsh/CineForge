@@ -1,5 +1,6 @@
 #pragma once
 #include "capabilities.hpp"
+#include "creatures.hpp"
 #include "json.hpp"
 #include "layout.hpp"
 #include "stage.hpp"
@@ -189,9 +190,10 @@ inline void validate_creature_actions(const Json& scene,unsigned ticks){
   const auto asset=json_string(entry.at("asset"),"creature action asset");
   auto found=assets.find(asset);
   if(found==assets.end())throw std::invalid_argument("unknown creature action asset: "+asset);
-  if(found->second!="dragon")throw std::invalid_argument("creature action asset must be a dragon: "+asset);
+  const auto* capability=find_creature(found->second);
+  if(!capability)throw std::invalid_argument("asset kind has no creature registry entry: "+found->second);
   const auto kind=json_string(entry.at("kind"),"creature action kind");
-  if(kind!="move"&&kind!="breath"&&kind!="roar"&&kind!="takeoff"&&kind!="land"&&kind!="face")throw std::invalid_argument("unsupported creature action kind: "+kind);
+  if(std::find(capability->actions.begin(),capability->actions.end(),kind)==capability->actions.end())throw std::invalid_argument("unsupported creature action kind: "+kind);
   if(entry.has("target")){
    const auto target=json_string(entry.at("target"),"creature action target");
    if(!actorIds.count(target))throw std::invalid_argument("unknown creature action target: "+target);

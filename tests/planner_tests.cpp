@@ -26,6 +26,7 @@ int main(){
   auto manifest=parse_json(capabilities_json());
   check(manifest.at("schema").text==caps.schema&&manifest.at("max_actors").text=="8","manifest JSON");
   check(manifest.at("grammar_examples").items.size()==caps.grammar_examples.size(),"manifest grammar count");
+  check(manifest.at("creatures").items.size()==1&&manifest.at("creatures").items[0].at("kind").text=="dragon"&&manifest.at("creatures").items[0].at("animated").boolean,"manifest creature registry");
   // Structured validation report for local or remote planner output.
   auto good=validate_script("A hero named Ada. Ada waves.",6);
   check(good.ok&&good.scenes==1&&good.actors==1&&good.actions>=2&&good.frames==180,"validation success report");

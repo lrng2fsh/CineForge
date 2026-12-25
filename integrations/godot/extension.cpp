@@ -187,6 +187,16 @@ public:
    out["actions"]=strings(c.actions);out["biomes"]=strings(c.biomes);out["times"]=strings(c.times);
    out["weather"]=strings(c.weather);out["visual_styles"]=strings(c.visual_styles);out["object_events"]=strings(c.object_events);
    out["dialogue_modes"]=strings(c.dialogue_modes);out["planners"]=strings(c.planners);
+   Array creatureList;
+   for(const auto& cap:cineforge::default_creatures()){
+    Dictionary entry;
+    entry["kind"]=String(cap.kind.c_str());
+    entry["behaviors"]=strings(cap.behaviors);
+    entry["actions"]=strings(cap.actions);
+    entry["animated"]=cap.animated;
+    creatureList.append(entry);
+   }
+   out["creatures"]=creatureList;
    out["normalizer"]=String(c.normalizer.c_str());out["grammar_examples"]=strings(c.grammar_examples);
    out["max_actors"]=static_cast<int64_t>(c.max_actors);out["max_clauses"]=static_cast<int64_t>(c.max_clauses);
    out["min_duration_seconds"]=static_cast<int64_t>(c.min_duration_seconds);

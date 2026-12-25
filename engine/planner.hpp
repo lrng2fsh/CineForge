@@ -1,5 +1,6 @@
 #pragma once
 #include "capabilities.hpp"
+#include "creatures.hpp"
 #include "json.hpp"
 #include "stage.hpp"
 #include "story.hpp"
@@ -53,6 +54,16 @@ inline Json capability_manifest_json_value(const PlannerCapabilities& c){
  out.set("object_events",string_array(c.object_events));
  out.set("dialogue_modes",string_array(c.dialogue_modes));
  out.set("planners",string_array(c.planners));
+ Json creatures=Json::array();
+ for(const auto& cap:default_creatures()){
+  Json entry=Json::object();
+  entry.set("kind",Json::string_value(cap.kind));
+  entry.set("behaviors",string_array(cap.behaviors));
+  entry.set("actions",string_array(cap.actions));
+  entry.set("animated",Json::boolean_value(cap.animated));
+  creatures.items.push_back(std::move(entry));
+ }
+ out.set("creatures",std::move(creatures));
  out.set("normalizer",Json::string_value(c.normalizer));
  out.set("grammar_examples",string_array(c.grammar_examples));
  out.set("max_actors",Json::number(c.max_actors));
