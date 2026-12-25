@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import urllib.request
 import wave
@@ -25,7 +26,25 @@ class OpenAI:
         with urllib.request.urlopen(req, timeout=120) as response:
             output.write_bytes(response.read())
 
-PROVIDERS = {"piper": Piper, "openai": OpenAI}
+class Sapi:
+    """Local Windows System.Speech provider (no network or API key)."""
+    def synthesize(self, text, voice, output, rate=0):
+        if not isinstance(voice, str) or not re.fullmatch(r"[A-Za-z0-9 ._()\-]+", voice):
+            raise ValueError("Invalid SAPI voice name")
+        rate = max(-10, min(10, int(rate)))
+        out = str(output).replace("'", "''")
+        script = ("Add-Type -AssemblyName System.Speech;"
+                  "$s=New-Object System.Speech.Synthesis.SpeechSynthesizer;"
+                  "$s.SelectVoice('" + voice + "');"
+                  "$s.Rate=" + str(rate) + ";"
+                  "$s.SetOutputToWaveFile('" + out + "');"
+                  "$t=[Console]::In.ReadToEnd();$s.Speak($t);$s.Dispose()")
+        result = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                                input=text, text=True, encoding="utf-8", capture_output=True)
+        if result.returncode != 0 or not output.exists() or output.stat().st_size <= 44:
+            raise RuntimeError("SAPI synthesis failed: " + (result.stderr or "").strip())
+
+PROVIDERS = {"piper": Piper, "openai": OpenAI, "sapi": Sapi}
 VOICE_STYLES = {"neutral", "clear", "deep", "whisper"}
 VOICE_CONFIG_SCHEMA = "cineforge.voice-map.v1"
 DIALOGUE_MODES = {"both", "audio", "bubbles", "none"}

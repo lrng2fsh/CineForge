@@ -1,0 +1,26 @@
+{
+  "schema": "cineforge.voice-map.v1",
+  "actors": {},
+  "styles": {
+    "deep": {
+      "en": {
+        "sapi": "Microsoft David Desktop"
+      }
+    },
+    "neutral": {
+      "en": {
+        "sapi": "Microsoft Zira Desktop"
+      }
+    },
+    "clear": {
+      "en": {
+        "sapi": "Microsoft Zira Desktop"
+      }
+    },
+    "whisper": {
+      "en": {
+        "sapi": "Microsoft Zira Desktop"
+      }
+    }
+  }
+}
