@@ -43,6 +43,10 @@ The native CLI backing preview/edit is also directly usable:
 & .\build\director\Release\cineforge.exe story-edit --input story.json --output edited.json --style cartoon --dialogue-mode bubbles --scene scene-1 --time night --weather rain
 ```
 
+### Multi-chapter movies
+
+`scripts/render-chapters.ps1 -Stories story1.json,story2.json,... -Godot <godot> -Preset preview|final -OutputDir build/chapters/<run>` renders each chapter through `render-story.ps1` into isolated chapter jobs, concatenates their validated MP4s, verifies the combined frame count/decode, and writes `chapters-manifest.json` (`cineforge.chapter-render.v1`) with per-chapter hashes/frames and final movie metrics. `-Output` selects the final MP4 path, `-Resume` reuses chapter jobs, and `-SkipBuild` skips Godot rebuilds. Verified with spoken-dialogue + music chapters: 2 chapters, 540 frames, 18.04 s, decode OK, 872,246 bytes.
+
 `story-info` emits `cineforge.story-info.v1`: scene count, exact frame budget/duration, cast/roles, visual styles, action/dialogue/object/shot/fade/sfx/music counts and per-scene summaries. `story-edit` validates style (`voxel|lowpoly|cartoon`), dialogue mode (`both|audio|bubbles|none`), time (`day|dawn|dusk|night`), weather (`clear|rain|snow`) and scene selection, applies edits, and revalidates through the native resolver; unknown values/scenes reject without writing output. World-preset and character-library application in `studio.ps1` also runs resolver validation before accepting the file. `studio.ps1 -Command render` wraps `render-story.ps1` (preview 640x360/veryfast/CRF28 or final 1280x720/medium/CRF18, isolated job/lock, dependency hashes, cache/resume, ffprobe/decode validation, manifest).
 
 ## 20-story 60-second challenge suite
