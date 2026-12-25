@@ -21,6 +21,7 @@ var weather_fx: Node3D = null
 var torch_fx: Node3D = null
 var environment_root: Node3D = null
 var animated_creatures: Array = []
+var creature_actions: Array = []
 var music_player: AudioStreamPlayer = null
 var sfx_events: Array = []
 var fade_layer: CanvasLayer
@@ -77,6 +78,7 @@ func _ready():
 	if not doc is Dictionary:
 		get_tree().quit(5)
 		return
+	creature_actions = doc.get("creature_actions", []) if doc.get("creature_actions", []) is Array else []
 	var style_name := str(doc.get("visual_style", "voxel"))
 	if not style_providers.has(style_name):
 		push_error("Unsupported visual style: " + style_name)
@@ -233,7 +235,7 @@ func _ready():
 				ember.visible = false
 				ember.set_meta("base_position", mouth)
 				embers.append(ember)
-			animated_creatures.append({"root": root, "roles": roles, "embers": embers, "base_position": root.position, "base_yaw": root.rotation.y, "phase": float(animated_creatures.size()) * 1.7, "scale": float(item.get("scale", 1.0)), "behavior": str(item.get("behavior", "guard"))})
+			animated_creatures.append({"root": root, "roles": roles, "embers": embers, "base_position": root.position, "base_yaw": root.rotation.y, "phase": float(animated_creatures.size()) * 1.7, "scale": float(item.get("scale", 1.0)), "behavior": str(item.get("behavior", "guard")), "id": str(item.get("id", ""))})
 	add_child(camera)
 	camera.position = Vector3(6,5,9)
 	camera.look_at(Vector3(1.5,0.9,0))
@@ -307,16 +309,64 @@ func _animate_creatures(tick: int, actor_positions: Array = []) -> void:
 		var base: Vector3 = record["base_position"]
 		var scale_factor: float = float(record["scale"])
 		var behavior: String = str(record.get("behavior", "guard"))
+		var creature_id: String = str(record.get("id", ""))
+		var directed_position: Vector3 = base
+		var directed_yaw: float = float(record["base_yaw"])
+		var directed_move: bool = false
+		var forced_breath: bool = false
+		var roaring: bool = false
+		var vertical_offset: float = 0.0
+		for action in creature_actions:
+			if str(action.get("asset", "")) != creature_id:
+				continue
+			var a_begin: int = int(action.get("begin", 0))
+			var a_end: int = int(action.get("end", 0))
+			if a_end <= a_begin:
+				continue
+			var kind: String = str(action.get("kind", ""))
+			if kind == "move" and action.has("destination"):
+				var d: Array = action.get("destination", [0, 0, 0])
+				var dest := Vector3(float(d[0]), float(d[1]), float(d[2]))
+				if tick >= a_end:
+					directed_position = dest
+				elif tick >= a_begin:
+					var u: float = float(tick - a_begin) / float(a_end - a_begin)
+					u = u * u * (3.0 - 2.0 * u)
+					directed_position = directed_position.lerp(dest, u)
+					var dx_m: float = dest.x - directed_position.x
+					var dz_m: float = dest.z - directed_position.z
+					if absf(dx_m) + absf(dz_m) > 0.01:
+						directed_yaw = atan2(-dz_m, dx_m)
+					directed_move = true
+			elif tick >= a_begin and tick < a_end:
+				var ua: float = float(tick - a_begin) / float(a_end - a_begin)
+				if kind == "breath":
+					forced_breath = true
+					directed_move = false
+					root.set_meta("creature_state", "breath")
+				elif kind == "roar":
+					roaring = true
+				elif kind == "takeoff":
+					vertical_offset = 2.6 * (ua * ua * (3.0 - 2.0 * ua))
+				elif kind == "land":
+					vertical_offset = 2.6 * (1.0 - ua * ua * (3.0 - 2.0 * ua))
+		var effective_base: Vector3 = directed_position
 		var nearest_dist: float = 1.0e9
-		var nearest_pos: Vector3 = base
+		var nearest_pos: Vector3 = effective_base
 		for p in actor_positions:
 			if p is Vector3:
-				var d: float = Vector2(base.x - p.x, base.z - p.z).length()
+				var d: float = Vector2(effective_base.x - p.x, effective_base.z - p.z).length()
 				if d < nearest_dist:
 					nearest_dist = d
 					nearest_pos = p
 		var state: String = "idle"
-		if behavior == "patrol":
+		if forced_breath:
+			state = "breath"
+		elif roaring:
+			state = "roar"
+		elif directed_move:
+			state = "move"
+		elif behavior == "patrol":
 			state = "patrol"
 		elif behavior == "guard":
 			if nearest_dist < 4.2:
@@ -326,37 +376,44 @@ func _animate_creatures(tick: int, actor_positions: Array = []) -> void:
 			else:
 				state = "patrol"
 		root.set_meta("creature_state", state)
-		var position: Vector3 = base
-		if state == "patrol":
+		var position: Vector3 = effective_base
+		if behavior == "patrol" and state == "patrol":
 			position += Vector3(cos(t * 0.018 + phase) * 1.1 * scale_factor, 0.0, sin(t * 0.018 + phase) * 1.1 * scale_factor)
-		position.y += 0.16 * sin(t * 0.065 + phase) * scale_factor
-		if state == "attack":
+		position.y += 0.16 * sin(t * 0.065 + phase) * scale_factor + vertical_offset
+		if state in ["attack", "breath"]:
 			position.y += 0.12 * absf(sin(t * 0.11 + phase)) * scale_factor
 		root.position = position
-		var yaw: float = float(record["base_yaw"]) + 0.10 * sin(t * 0.028 + phase)
-		if behavior == "guard" and state in ["alert", "attack"] and nearest_dist < 1.0e8:
+		var yaw: float = directed_yaw + 0.10 * sin(t * 0.028 + phase)
+		if forced_breath or roaring:
+			var dx_f: float = nearest_pos.x - position.x
+			var dz_f: float = nearest_pos.z - position.z
+			if nearest_dist < 1.0e8 and absf(dx_f) + absf(dz_f) > 0.01:
+				yaw = atan2(-dz_f, dx_f) + 0.14 * sin(t * 0.09 + phase)
+		elif not directed_move and behavior == "guard" and state in ["alert", "attack"] and nearest_dist < 1.0e8:
 			var dx: float = nearest_pos.x - position.x
 			var dz: float = nearest_pos.z - position.z
 			if absf(dx) + absf(dz) > 0.01:
 				yaw = atan2(-dz, dx) + 0.14 * sin(t * 0.09 + phase)
 		root.rotation.y = yaw
-		var flap_speed: float = 0.32 if state == "attack" else 0.19
-		var flap_strength: float = 0.46 if state == "attack" else 0.32
+		if roaring:
+			position.y += 0.12 * absf(sin(t * 0.22 + phase))
+		var flap_speed: float = 0.32 if state in ["attack", "breath", "move"] else 0.19
+		var flap_strength: float = 0.46 if state in ["attack", "breath", "move"] else 0.32
 		var flap: float = sin(t * flap_speed + phase)
 		for node in roles.get("wing", []):
 			var side: float = signf((node.get_meta("base_position", Vector3.ZERO) as Vector3).z)
 			node.rotation.x = side * flap_strength * flap
-		var sway_scale: float = 1.6 if state == "attack" else 1.0
+		var sway_scale: float = 1.6 if state in ["attack", "breath", "roar"] else 1.0
 		for role in ["tail", "neck", "head", "snout", "jaw", "horn", "eye", "spine"]:
 			for node in roles.get(role, []):
 				var base_pos: Vector3 = node.get_meta("base_position", Vector3.ZERO)
 				var sway: float = (0.10 if role == "tail" else 0.04) * sway_scale
 				node.rotation.y = sway * sin(t * 0.11 + phase + base_pos.x * 1.6)
 				node.rotation.x = (0.06 if role in ["wing", "tail", "head"] else 0.02) * sway_scale * sin(t * 0.14 + phase + base_pos.z)
-		var period: float = 72.0 if state == "attack" else 150.0
-		var window: float = 44.0 if state == "attack" else 26.0
+		var period: float = 72.0 if state in ["attack", "breath"] else 150.0
+		var window: float = 44.0 if state in ["attack", "breath"] else 26.0
 		var breath_cycle: float = fposmod(t + phase * 17.0, period)
-		var breathing: bool = state == "attack" or (state == "alert" and breath_cycle < window)
+		var breathing: bool = forced_breath or state == "attack" or (state == "alert" and breath_cycle < window)
 		for i in record["embers"].size():
 			var ember: MeshInstance3D = record["embers"][i]
 			ember.visible = breathing

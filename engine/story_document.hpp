@@ -165,13 +165,52 @@ inline void read_fades(const Json& scene,MovieIR& movie){
   movie.fades.push_back(fade);
  }
 }
+inline void validate_creature_actions(const Json& scene,unsigned ticks){
+ if(!scene.has("creature_actions"))return;
+ const Json& list=scene.at("creature_actions");
+ if(list.kind!=Json::Kind::Array||list.items.size()>64)throw std::invalid_argument("creature_actions must be an array of at most 64 entries");
+ std::map<std::string,std::string> assets;
+ if(scene.has("set_assets")&&scene.at("set_assets").kind==Json::Kind::Array){
+  for(const Json& entry:scene.at("set_assets").items){
+   if(!entry.has("id"))continue;
+   const auto id=json_string(entry.at("id"),"set asset id");
+   if(!valid_identifier(id))throw std::invalid_argument("invalid set asset id");
+   if(assets.count(id))throw std::invalid_argument("duplicate set asset id: "+id);
+   assets[id]=json_string(entry.at("kind"),"asset kind");
+  }
+ }
+ std::map<std::string,std::vector<std::pair<unsigned,unsigned>>> spans;
+ for(const Json& entry:list.items){
+  json_check_keys(entry,{"asset","kind","begin","end","destination"},"creature action");
+  const auto asset=json_string(entry.at("asset"),"creature action asset");
+  auto found=assets.find(asset);
+  if(found==assets.end())throw std::invalid_argument("unknown creature action asset: "+asset);
+  if(found->second!="dragon")throw std::invalid_argument("creature action asset must be a dragon: "+asset);
+  const auto kind=json_string(entry.at("kind"),"creature action kind");
+  if(kind!="move"&&kind!="breath"&&kind!="roar"&&kind!="takeoff"&&kind!="land")throw std::invalid_argument("unsupported creature action kind: "+kind);
+  unsigned begin=static_cast<unsigned>(json_integer(entry.at("begin"),"creature action begin",0,ticks));
+  unsigned end=static_cast<unsigned>(json_integer(entry.at("end"),"creature action end",1,ticks));
+  if(begin>=end)throw std::invalid_argument("creature action bounds");
+  if(entry.has("destination")){
+   auto destination=read_vec3(entry.at("destination"),"creature action destination");
+   if(!std::isfinite(destination.x)||!std::isfinite(destination.y)||!std::isfinite(destination.z)||std::abs(destination.x)>30||std::abs(destination.z)>30||destination.y<0||destination.y>30)
+    throw std::invalid_argument("creature action destination out of bounds");
+  }else if(kind=="move")throw std::invalid_argument("move creature action requires destination");
+  for(auto& span:spans[asset])if(begin<span.second&&span.first<end)throw std::invalid_argument("overlapping creature actions");
+  spans[asset].push_back({begin,end});
+ }
+}
 inline void append_obstacles(const Json& scene,std::vector<NavObstacle>& obstacles){
  if(scene.has("set_assets")){
   const Json& list=scene.at("set_assets");
   if(list.kind!=Json::Kind::Array||list.items.size()>224)throw std::invalid_argument("set_assets must be an array of at most 224 entries");
   for(const Json& entry:list.items){
-   json_check_keys(entry,{"kind","position","color","scale","yaw","behavior"},"set asset");
+   json_check_keys(entry,{"kind","position","color","scale","yaw","behavior","id"},"set asset");
    std::string kind=json_string(entry.at("kind"),"asset kind");
+   if(entry.has("id")){
+    const auto assetId=json_string(entry.at("id"),"set asset id");
+    if(!valid_identifier(assetId))throw std::invalid_argument("invalid set asset id");
+   }
    Vec3 position=entry.has("position")?read_vec3(entry.at("position"),"asset position"):Vec3{0,0,0};
    Vec3 rgb=entry.has("color")?read_vec3(entry.at("color"),"asset color"):Vec3{0.5,0.4,0.3};
    double scale=entry.has("scale")?json_number(entry.at("scale"),"asset scale"):1.0;
@@ -270,7 +309,7 @@ inline Json resolve_story_document(const Json& input){
   try{
    Json scene=sceneList.items[index];
    json_check_keys(scene,{"id","location","world","version","fps","ticks","navigation","dialogue_mode","actors","actions",
-    "objects","object_events","shots","fades","dialogue","appearances","set_assets","layout","music","sfx","visual_style"},"scene");
+    "objects","object_events","shots","fades","dialogue","appearances","set_assets","layout","creature_actions","music","sfx","visual_style"},"scene");
    if(scene.at("id").kind!=Json::Kind::String||scene.at("location").kind!=Json::Kind::String)throw std::invalid_argument("id and location must be strings");
    std::string id=scene.at("id").text,location=scene.at("location").text;
    if(!valid_story_name(id))throw std::invalid_argument("invalid scene id");
@@ -289,6 +328,7 @@ inline Json resolve_story_document(const Json& input){
     std::vector<NavObstacle> assetValidation;
     append_obstacles(scene,assetValidation);
    }
+   validate_creature_actions(scene,ticks);
    if(scene.has("appearances"))(void)read_roles(nullptr,scene);
    if(rootAppearances)scene.set("appearances",*rootAppearances);
    WorldRecipe world=read_world(scene);
