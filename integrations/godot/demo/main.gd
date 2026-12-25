@@ -20,6 +20,7 @@ var active_style_provider = null
 var weather_fx: Node3D = null
 var torch_fx: Node3D = null
 var environment_root: Node3D = null
+var animated_creatures: Array = []
 var music_player: AudioStreamPlayer = null
 var sfx_events: Array = []
 var fade_layer: CanvasLayer
@@ -213,8 +214,26 @@ func _ready():
 		add_child(root)
 		root.position = Vector3(pos[0],pos[1],pos[2])
 		root.rotation.y = float(item.get("yaw", 0.0))
+		var kind: String = str(item.get("kind", ""))
+		var roles: Dictionary = {}
 		for part in parts:
-			box(root,part.size,part.center,part.color,"wood")
+			var node: MeshInstance3D = box(root,part.size,part.center,part.color,"wood")
+			var role: String = str(part.role)
+			node.set_meta("asset_role", role)
+			node.set_meta("base_position", node.position)
+			if not roles.has(role):
+				roles[role] = []
+			roles[role].append(node)
+		if kind == "dragon":
+			var mouth := Vector3(2.2, 2.75, 0.0) * float(item.get("scale", 1.0))
+			var embers: Array = []
+			for e in 5:
+				var ember: MeshInstance3D = box(root, Vector3(0.18, 0.18, 0.18), mouth, Color(1.0, 0.52, 0.14), "flame")
+				ember.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				ember.visible = false
+				ember.set_meta("base_position", mouth)
+				embers.append(ember)
+			animated_creatures.append({"root": root, "roles": roles, "embers": embers, "base_position": root.position, "base_yaw": root.rotation.y, "phase": float(animated_creatures.size()) * 1.7, "scale": float(item.get("scale", 1.0))})
 	add_child(camera)
 	camera.position = Vector3(6,5,9)
 	camera.look_at(Vector3(1.5,0.9,0))
@@ -240,6 +259,7 @@ func _process(_delta):
 	visuals.update_weather(weather_fx, index)
 	visuals.update_torch_fx(torch_fx, index)
 	environment_fx.update_environment(environment_root, index, camera)
+	_animate_creatures(index)
 	var fade_color: Color = f.get("fade_color", Color(0, 0, 0))
 	fade_rect.color = Color(fade_color.r, fade_color.g, fade_color.b, clampf(float(f.get("fade", 0.0)), 0.0, 1.0))
 	for j in actors.size():
@@ -274,6 +294,37 @@ func _process(_delta):
 				child.stream = null
 				child.free()
 		get_tree().quit()
+func _animate_creatures(tick: int) -> void:
+	var t: float = float(tick)
+	for record in animated_creatures:
+		var root: Node3D = record["root"]
+		var roles: Dictionary = record["roles"]
+		var phase: float = float(record["phase"])
+		var base: Vector3 = record["base_position"]
+		var scale_factor: float = float(record["scale"])
+		root.position = base + Vector3(0.0, 0.16 * sin(t * 0.065 + phase) * scale_factor, 0.0)
+		root.rotation.y = float(record["base_yaw"]) + 0.10 * sin(t * 0.028 + phase)
+		var flap: float = sin(t * 0.19 + phase)
+		for node in roles.get("wing", []):
+			var side: float = signf((node.get_meta("base_position", Vector3.ZERO) as Vector3).z)
+			node.rotation.x = side * 0.32 * flap
+		for role in ["tail", "neck", "head", "snout", "jaw", "horn", "eye", "spine"]:
+			for node in roles.get(role, []):
+				var base_pos: Vector3 = node.get_meta("base_position", Vector3.ZERO)
+				var sway: float = 0.10 if role == "tail" else 0.04
+				node.rotation.y = sway * sin(t * 0.11 + phase + base_pos.x * 1.6)
+				node.rotation.x = (0.06 if role in ["wing", "tail", "head"] else 0.02) * sin(t * 0.14 + phase + base_pos.z)
+		var breath_cycle: float = fposmod(t + phase * 17.0, 150.0)
+		var breathing: bool = breath_cycle < 34.0
+		for i in record["embers"].size():
+			var ember: MeshInstance3D = record["embers"][i]
+			ember.visible = breathing
+			if breathing:
+				var u: float = breath_cycle / 34.0
+				var mouth: Vector3 = ember.get_meta("base_position", Vector3.ZERO)
+				ember.position = mouth + Vector3((0.2 + u * 2.4) * scale_factor, (0.08 + u * 0.35) * sin(i * 1.7 + phase) * scale_factor, ((i - 2) * 0.16) * u * scale_factor)
+				var ember_scale: float = (0.6 + u * 1.1) * scale_factor
+				ember.scale = Vector3(ember_scale, ember_scale, ember_scale)
 func _loop_music():
 	if not frames.is_empty() and index < frames.size():
 		music_player.play()
