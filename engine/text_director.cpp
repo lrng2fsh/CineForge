@@ -180,6 +180,8 @@ Parsed parse(std::string_view prompt){
    else if(tail=="flies right"||tail=="flies to the right"){b.verb="fly";b.target="right";}
    else if(tail=="flies up"){b.verb="fly_up";}
    else if(tail=="breathes fire"){b.verb="breath";}
+   else if(tail.starts_with("breathes fire at ")){b.verb="breath";b.target=reference(tail.substr(17));}
+   else if(tail.starts_with("faces ")){b.verb="face";b.target=reference(tail.substr(6));}
    else if(tail=="roars"){b.verb="roar";}
    else if(tail=="takes off"){b.verb="takeoff";}
    else if(tail=="lands"){b.verb="land";}
@@ -378,7 +380,8 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
      Vec3 q=dpos;q.y+=1.8;
      if(q.y>8)throw std::invalid_argument("dragon flight exceeds stage height");
      scene.creature_actions.push_back({beat.actor,"move",cursor,end,true,q});dpos=q;
-    }else if(beat.verb=="breath")scene.creature_actions.push_back({beat.actor,"breath",cursor,end});
+    }else if(beat.verb=="breath")scene.creature_actions.push_back({beat.actor,"breath",cursor,end,false,{0,0,0},beat.target});
+    else if(beat.verb=="face")scene.creature_actions.push_back({beat.actor,"face",cursor,end,false,{0,0,0},beat.target});
     else if(beat.verb=="roar")scene.creature_actions.push_back({beat.actor,"roar",cursor,end});
     else if(beat.verb=="takeoff")scene.creature_actions.push_back({beat.actor,"takeoff",cursor,end});
     else if(beat.verb=="land")scene.creature_actions.push_back({beat.actor,"land",cursor,end});
@@ -534,7 +537,7 @@ std::string story_json(const TextStory& story){
   }
   if(!s.creature_actions.empty()){
    o<<",\"creature_actions\":[";
-   for(size_t j=0;j<s.creature_actions.size();++j){auto& a=s.creature_actions[j];if(j)o<<',';o<<"{\"asset\":"<<quote(a.asset)<<",\"kind\":"<<quote(a.kind)<<",\"begin\":"<<a.begin<<",\"end\":"<<a.end;if(a.has_destination)o<<",\"destination\":";if(a.has_destination)vec(o,a.destination);o<<'}';}
+   for(size_t j=0;j<s.creature_actions.size();++j){auto& a=s.creature_actions[j];if(j)o<<',';o<<"{\"asset\":"<<quote(a.asset)<<",\"kind\":"<<quote(a.kind)<<",\"begin\":"<<a.begin<<",\"end\":"<<a.end;if(a.has_destination)o<<",\"destination\":";if(a.has_destination)vec(o,a.destination);if(!a.target.empty())o<<",\"target\":"<<quote(a.target);o<<'}';}
    o<<']';
   }
   if(!s.object_events.empty()){

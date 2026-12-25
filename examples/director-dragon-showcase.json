@@ -116,19 +116,21 @@
                                                 },
                                                 {
                                                     "asset":  "ember",
-                                                    "kind":  "breath",
+                                                    "kind":  "face",
                                                     "begin":  99,
-                                                    "end":  149
+                                                    "end":  149,
+                                                    "target":  "brann"
+                                                },
+                                                {
+                                                    "asset":  "ember",
+                                                    "kind":  "breath",
+                                                    "begin":  149,
+                                                    "end":  199,
+                                                    "target":  "brann"
                                                 },
                                                 {
                                                     "asset":  "ember",
                                                     "kind":  "roar",
-                                                    "begin":  149,
-                                                    "end":  199
-                                                },
-                                                {
-                                                    "asset":  "ember",
-                                                    "kind":  "takeoff",
                                                     "begin":  199,
                                                     "end":  249
                                                 }

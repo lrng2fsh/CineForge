@@ -20,7 +20,7 @@ struct TextScene {
  std::vector<Line> dialogue;
  struct Creature { std::string id; Vec3 position; Color color; };
  std::vector<Creature> creatures;
- struct CreatureAction { std::string asset,kind; unsigned begin=0,end=0; bool has_destination=false; Vec3 destination{0,0,0}; };
+ struct CreatureAction { std::string asset,kind; unsigned begin=0,end=0; bool has_destination=false; Vec3 destination{0,0,0}; std::string target; };
  std::vector<CreatureAction> creature_actions;
 };
 struct TextStory {

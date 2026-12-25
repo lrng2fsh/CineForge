@@ -179,15 +179,23 @@ inline void validate_creature_actions(const Json& scene,unsigned ticks){
    assets[id]=json_string(entry.at("kind"),"asset kind");
   }
  }
+ std::set<std::string> actorIds;
+ if(scene.has("actors")&&scene.at("actors").kind==Json::Kind::Array){
+  for(const Json& actor:scene.at("actors").items)if(actor.kind==Json::Kind::Object&&actor.has("id"))actorIds.insert(actor.at("id").text);
+ }
  std::map<std::string,std::vector<std::pair<unsigned,unsigned>>> spans;
  for(const Json& entry:list.items){
-  json_check_keys(entry,{"asset","kind","begin","end","destination"},"creature action");
+  json_check_keys(entry,{"asset","kind","begin","end","destination","target"},"creature action");
   const auto asset=json_string(entry.at("asset"),"creature action asset");
   auto found=assets.find(asset);
   if(found==assets.end())throw std::invalid_argument("unknown creature action asset: "+asset);
   if(found->second!="dragon")throw std::invalid_argument("creature action asset must be a dragon: "+asset);
   const auto kind=json_string(entry.at("kind"),"creature action kind");
-  if(kind!="move"&&kind!="breath"&&kind!="roar"&&kind!="takeoff"&&kind!="land")throw std::invalid_argument("unsupported creature action kind: "+kind);
+  if(kind!="move"&&kind!="breath"&&kind!="roar"&&kind!="takeoff"&&kind!="land"&&kind!="face")throw std::invalid_argument("unsupported creature action kind: "+kind);
+  if(entry.has("target")){
+   const auto target=json_string(entry.at("target"),"creature action target");
+   if(!actorIds.count(target))throw std::invalid_argument("unknown creature action target: "+target);
+  }else if(kind=="face")throw std::invalid_argument("face creature action requires target");
   unsigned begin=static_cast<unsigned>(json_integer(entry.at("begin"),"creature action begin",0,ticks));
   unsigned end=static_cast<unsigned>(json_integer(entry.at("end"),"creature action end",1,ticks));
   if(begin>=end)throw std::invalid_argument("creature action bounds");

@@ -265,7 +265,7 @@ func _process(_delta):
 		if bool(sample.get("visible", true)):
 			actor_positions.append(sample.position)
 	environment_fx.update_environment(environment_root, index, camera, actor_positions)
-	_animate_creatures(index, actor_positions)
+	_animate_creatures(index, actor_positions, f.actors)
 	var fade_color: Color = f.get("fade_color", Color(0, 0, 0))
 	fade_rect.color = Color(fade_color.r, fade_color.g, fade_color.b, clampf(float(f.get("fade", 0.0)), 0.0, 1.0))
 	for j in actors.size():
@@ -300,7 +300,7 @@ func _process(_delta):
 				child.stream = null
 				child.free()
 		get_tree().quit()
-func _animate_creatures(tick: int, actor_positions: Array = []) -> void:
+func _animate_creatures(tick: int, actor_positions: Array = [], actor_samples: Array = []) -> void:
 	var t: float = float(tick)
 	for record in animated_creatures:
 		var root: Node3D = record["root"]
@@ -314,6 +314,9 @@ func _animate_creatures(tick: int, actor_positions: Array = []) -> void:
 		var directed_yaw: float = float(record["base_yaw"])
 		var directed_move: bool = false
 		var forced_breath: bool = false
+		var directed_face: bool = false
+		var has_directed_target: bool = false
+		var directed_target_pos: Vector3 = Vector3.ZERO
 		var roaring: bool = false
 		var vertical_offset: float = 0.0
 		for action in creature_actions:
@@ -340,10 +343,20 @@ func _animate_creatures(tick: int, actor_positions: Array = []) -> void:
 					directed_move = true
 			elif tick >= a_begin and tick < a_end:
 				var ua: float = float(tick - a_begin) / float(a_end - a_begin)
+				if kind in ["breath", "face", "roar"] and action.has("target"):
+					var target_id: String = str(action.get("target", ""))
+					for sample in actor_samples:
+						if str(sample.get("id", "")) == target_id and bool(sample.get("visible", true)):
+							has_directed_target = true
+							directed_target_pos = sample.position
+							break
 				if kind == "breath":
 					forced_breath = true
 					directed_move = false
 					root.set_meta("creature_state", "breath")
+				elif kind == "face":
+					directed_face = true
+					directed_move = false
 				elif kind == "roar":
 					roaring = true
 				elif kind == "takeoff":
@@ -364,6 +377,8 @@ func _animate_creatures(tick: int, actor_positions: Array = []) -> void:
 			state = "breath"
 		elif roaring:
 			state = "roar"
+		elif directed_face:
+			state = "face"
 		elif directed_move:
 			state = "move"
 		elif behavior == "patrol":
@@ -384,7 +399,12 @@ func _animate_creatures(tick: int, actor_positions: Array = []) -> void:
 			position.y += 0.12 * absf(sin(t * 0.11 + phase)) * scale_factor
 		root.position = position
 		var yaw: float = directed_yaw + 0.10 * sin(t * 0.028 + phase)
-		if forced_breath or roaring:
+		if has_directed_target:
+			var dx_t: float = directed_target_pos.x - position.x
+			var dz_t: float = directed_target_pos.z - position.z
+			if absf(dx_t) + absf(dz_t) > 0.01:
+				yaw = atan2(-dz_t, dx_t) + 0.12 * sin(t * 0.09 + phase)
+		elif forced_breath or roaring:
 			var dx_f: float = nearest_pos.x - position.x
 			var dz_f: float = nearest_pos.z - position.z
 			if nearest_dist < 1.0e8 and absf(dx_f) + absf(dz_f) > 0.01:

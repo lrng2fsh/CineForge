@@ -61,11 +61,11 @@ int main(){
   check(longFrames==900,"long-form exact frame budget");
   check(story_json(longForm).find("\"weather\":\"rain\"")!=std::string::npos,"long-form weather schema");
   // Director-text dragon declarations become set assets with authored creature actions.
-  auto dragon=plan_text("Scene in mountain named citadel at day. A guardian named Brann. A dragon named Ember. Brann waves. Ember flies left. Ember breathes fire. Ember roars.",12);
+  auto dragon=plan_text("Scene in mountain named citadel at day. A guardian named Brann. A dragon named Ember. Brann waves. Ember flies left. Ember faces Brann. Ember breathes fire at Brann. Ember roars.",12);
   auto dragonDoc=parse_json(story_json(dragon));
   auto dragonScene=dragonDoc.at("scenes").items[0];
   check(dragonScene.at("set_assets").items.size()==1&&dragonScene.at("set_assets").items[0].at("id").text=="ember","planner dragon asset");
-  check(dragonScene.at("creature_actions").items.size()==3&&dragonScene.at("creature_actions").items[0].at("kind").text=="move"&&dragonScene.at("creature_actions").items[1].at("kind").text=="breath","planner dragon actions");
+  check(dragonScene.at("creature_actions").items.size()==4&&dragonScene.at("creature_actions").items[0].at("kind").text=="move"&&dragonScene.at("creature_actions").items[2].at("kind").text=="breath"&&dragonScene.at("creature_actions").items[2].at("target").text=="brann","planner dragon actions");
   (void)parse_json(resolve_story_json(story_json(dragon)));
   std::cout<<"planner tests passed\n";return 0;
  }catch(const std::exception& e){std::cerr<<"planner tests failed: "<<e.what()<<'\n';return 1;}
