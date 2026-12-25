@@ -305,6 +305,63 @@ inline std::vector<AssetPart> prop_asset(const std::string& kind,double s,Color 
  if(kind=="chair")add("back",{0,h+0.25,-w*0.45},{w,0.5,0.08});
  }else if(kind=="house"){
  add("left_wall",{-1,1,0},{0.15,2,2});add("right_wall",{1,1,0},{0.15,2,2});add("back_wall",{0,1,-1},{2,2,0.15});add("roof",{0,2.1,0},{2.3,0.2,2.3});
+ }else if(kind=="castle"){
+ auto addc=[&](std::string role,Vec3 p,Vec3 d,Color c){out.push_back({role,{{p.x*s,p.y*s,p.z*s},{d.x*s,d.y*s,d.z*s}},c});};
+ Color stone=color,roof=shade_color(color,0.55),wood{0.36,0.23,0.13},dark=shade_color(color,0.25);
+ for(double x:{-3.2,3.2})for(double z:{-3.2,3.2}){
+  addc("tower",{x,2.6,z},{1.5,5.2,1.5},stone);
+  addc("roof",{x,5.45,z},{1.85,0.35,1.85},roof);
+  addc("roof",{x,5.85,z},{1.30,0.35,1.30},roof);
+  addc("roof",{x,6.22,z},{0.78,0.34,0.78},roof);
+  addc("roof",{x,6.53,z},{0.34,0.28,0.34},roof);
+ }
+ addc("wall",{-2.15,1.5,3.2},{2.1,3.0,0.55},stone);
+ addc("wall",{2.15,1.5,3.2},{2.1,3.0,0.55},stone);
+ addc("wall",{0,2.7,3.2},{2.2,0.6,0.58},stone);
+ addc("gate",{0,1.2,3.23},{1.8,2.4,0.12},wood);
+ addc("wall",{0,1.5,-3.2},{4.9,3.0,0.55},stone);
+ addc("wall",{-3.2,1.5,0},{0.55,3.0,4.9},stone);
+ addc("wall",{3.2,1.5,0},{0.55,3.0,4.9},stone);
+ addc("keep",{0,2.4,-1.0},{2.6,4.8,2.2},stone);
+ addc("roof",{0,4.95,-1.0},{2.9,0.35,2.5},roof);
+ addc("roof",{0,5.35,-1.0},{2.1,0.35,1.8},roof);
+ addc("roof",{0,5.72,-1.0},{1.25,0.35,1.1},roof);
+ addc("roof",{0,6.02,-1.0},{0.45,0.25,0.45},roof);
+ for(double x:{-1.8,-0.6,0.6,1.8})addc("battlement",{x,3.15,-3.2},{0.5,0.4,0.62},stone);
+ for(double z:{-1.8,-0.6,0.6,1.8}){
+  addc("battlement",{-3.2,3.15,z},{0.62,0.4,0.5},stone);
+  addc("battlement",{3.2,3.15,z},{0.62,0.4,0.5},stone);
+ }
+ addc("window",{0,2.2,3.34},{0.55,0.75,0.06},dark);
+ addc("window",{-3.34,2.4,0},{0.06,0.65,0.5},dark);
+ addc("window",{3.34,2.4,0},{0.06,0.65,0.5},dark);
+ }else if(kind=="dragon"){
+ auto addc=[&](std::string role,Vec3 p,Vec3 d,Color c){out.push_back({role,{{p.x*s,p.y*s,p.z*s},{d.x*s,d.y*s,d.z*s}},c});};
+ Color body=color,belly=mix_color(color,{0.92,0.88,0.72},0.38),wing=shade_color(color,0.62),bone{0.88,0.82,0.66},eye{0.98,0.78,0.16},claw=shade_color(color,0.35);
+ addc("body",{0.0,2.05,0.0},{2.1,0.85,0.85},body);
+ addc("chest",{0.55,1.95,0.0},{0.9,0.95,0.92},belly);
+ addc("neck",{1.15,2.52,0.0},{0.55,0.82,0.55},body);
+ addc("head",{1.55,2.94,0.0},{0.85,0.64,0.56},body);
+ addc("snout",{2.03,2.84,0.0},{0.55,0.34,0.44},body);
+ addc("jaw",{1.98,2.62,0.0},{0.46,0.12,0.36},belly);
+ for(double z:{-0.18,0.18}){
+  addc("horn",{1.32,3.40,z},{0.16,0.52,0.16},bone);
+  addc("eye",{1.86,3.10,z * 1.62},{0.12,0.12,0.06},eye);
+ }
+ addc("tail",{-1.30,1.98,0.0},{0.95,0.55,0.50},body);
+ addc("tail",{-2.00,1.72,0.0},{0.78,0.44,0.40},body);
+ addc("tail",{-2.62,1.55,0.0},{0.64,0.34,0.30},body);
+ addc("tail",{-3.12,1.46,0.0},{0.44,0.24,0.22},body);
+ for(double z:{-1.0,1.0}){
+  addc("wing",{-0.25,3.22,z * 1.05},{1.35,0.15,1.85},wing);
+  addc("wing",{-0.42,3.55,z * 2.02},{1.05,0.12,1.35},wing);
+  addc("wing",{-0.55,3.82,z * 2.68},{0.45,0.10,0.72},wing);
+ }
+ for(double x:{-0.65,0.65})for(double z:{-0.52,0.52}){
+  addc("leg",{x,0.72,z},{0.40,1.38,0.40},body);
+  addc("foot",{x + 0.08,0.12,z},{0.56,0.24,0.54},claw);
+ }
+ for(double x:{-1.5,-0.9,-0.3,0.3,0.9})addc("spine",{x,2.50,0.0},{0.22,0.36,0.22},bone);
  }else throw std::invalid_argument("unknown asset");
  return out;
 }

@@ -15,7 +15,7 @@ Godot builds animated rigs from the optional scene `appearances` dictionary keye
 
 ## Props and buildings
 
-Furniture and building recipes support `table`, `chair` and a simple open-front `house` shell; `layout_set` places bounded requests with a seed and extent. Inputs are bounded and unknown kinds are rejected.
+Furniture and building recipes support `table`, `chair`, a simple open-front `house` shell, and procedural block-built `castle` and `dragon` set pieces; `layout_set` places bounded requests with a seed and extent, and scene `set_assets` places explicit positioned/scaled/yawed pieces and registers navigation footprints. `castle` composes corner towers, stepped roofs, walls, gate, keep, battlements and windows; `dragon` composes a block dragon with body, neck/head/jaw, horns, wings, tail, legs and spine spikes from a single palette. Inputs are bounded and unknown kinds are rejected. These are static block set pieces; animated dragon actors/rigs and fire-breath actions are not yet implemented.
 
 ## Audio assets and provenance
 
@@ -27,4 +27,4 @@ Additional asset formats, skinned/articulated meshes, collision geometry beyond 
 
 ## Verification
 
-Native `character_factory_tests` and `asset_import_tests` cover recipe/import validation, registry behavior, accessory determinism/pivots, provenance and safe path/hash checks; `assets_tests` covers existing prop recipes. `audio_pipeline_tests.py` verifies deterministic audio asset generation/provenance and tamper rejection. Godot `character_smoke.gd` verifies bridge results and actor attachment; rendered evidence is recorded in [EXPERIMENTS.md](EXPERIMENTS.md).
+Native `character_factory_tests` and `asset_import_tests` cover recipe/import validation, registry behavior, accessory determinism/pivots, provenance and safe path/hash checks; `assets_tests` covers prop recipes including deterministic bounded `castle`/`dragon` parts and positive geometry/valid colors. `audio_pipeline_tests.py` verifies deterministic audio asset generation/provenance and tamper rejection. Godot `character_smoke.gd` verifies bridge results and actor attachment; rendered evidence is recorded in [EXPERIMENTS.md](EXPERIMENTS.md).
