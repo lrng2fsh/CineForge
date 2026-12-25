@@ -18,6 +18,10 @@ struct TextScene {
  std::vector<ObjectEvent> object_events;
  struct Line { DialogueCue cue; std::string text; };
  std::vector<Line> dialogue;
+ struct Creature { std::string id; Vec3 position; Color color; };
+ std::vector<Creature> creatures;
+ struct CreatureAction { std::string asset,kind; unsigned begin=0,end=0; bool has_destination=false; Vec3 destination{0,0,0}; };
+ std::vector<CreatureAction> creature_actions;
 };
 struct TextStory {
  std::vector<TextScene> scenes;

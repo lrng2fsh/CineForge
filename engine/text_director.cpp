@@ -98,11 +98,12 @@ std::string actor_id(std::string raw){
   throw std::invalid_argument("actor must be a single name or role: "+raw);
  return s;
 }
-struct Beat { std::string actor,verb,target,line,recipient; bool expression=false; };
+struct Beat { std::string actor,verb,target,line,recipient; bool expression=false,creature=false; };
 struct Cast { std::string id,role; };
+struct DragonDecl { std::string id; Vec3 start; Color color; };
 struct SceneObject { std::string id,near; };
 struct SceneBeats { std::vector<Beat> beats; std::vector<SceneObject> objects; std::string location="forest"; WorldRecipe world; };
-struct Parsed { std::vector<Cast> cast; std::vector<SceneBeats> scenes{1}; };
+struct Parsed { std::vector<Cast> cast; std::vector<DragonDecl> dragons; std::vector<SceneBeats> scenes{1}; };
 Parsed parse(std::string_view prompt){
  Parsed p;
  auto declare=[&](std::string id,std::string role){
@@ -156,6 +157,37 @@ Parsed parse(std::string_view prompt){
    if(!declaredObjects.insert(id).second)throw std::invalid_argument("object already declared: "+id);
    p.scenes.back().objects.push_back({id,near});continue;
   }
+  if(s.starts_with("a dragon named ")){
+   if(p.scenes.size()!=1||!p.scenes[0].beats.empty())throw std::invalid_argument("declare named actors before the first action");
+   constexpr std::string_view prefix="a dragon named ";
+   auto id=actor_id(s.substr(prefix.size()));
+   for(auto& a:p.cast)if(a.id==id)throw std::invalid_argument("conflicting creature name: "+id);
+   for(auto& d:p.dragons)if(d.id==id)throw std::invalid_argument("dragon already declared: "+id);
+   if(declaredObjects.count(id))throw std::invalid_argument("name already used by object: "+id);
+   constexpr Color palette[]={{0.22,0.58,0.30},{0.72,0.24,0.22},{0.24,0.42,0.78},{0.60,0.34,0.75}};
+   size_t index=p.dragons.size();
+   Vec3 start{index%2==0?-3.8:3.8,2.3,-2.8};
+   p.dragons.push_back({id,start,palette[index%4]});
+   continue;
+  }
+  bool dragonClause=false;
+  for(auto& d:p.dragons){
+   auto prefix=d.id+" ";
+   if(!s.starts_with(prefix))continue;
+   auto tail=lower(s.substr(prefix.size()));
+   Beat b;b.actor=d.id;b.creature=true;
+   if(tail=="flies left"||tail=="flies to the left"){b.verb="fly";b.target="left";}
+   else if(tail=="flies right"||tail=="flies to the right"){b.verb="fly";b.target="right";}
+   else if(tail=="flies up"){b.verb="fly_up";}
+   else if(tail=="breathes fire"){b.verb="breath";}
+   else if(tail=="roars"){b.verb="roar";}
+   else if(tail=="takes off"){b.verb="takeoff";}
+   else if(tail=="lands"){b.verb="land";}
+   else throw std::invalid_argument("unsupported dragon action: "+original);
+   p.scenes.back().beats.push_back(std::move(b));
+   dragonClause=true;break;
+  }
+  if(dragonClause)continue;
   if(auto named=s.find(" named ");named!=std::string::npos&&s.find('"')==std::string::npos){
    if(p.scenes.size()!=1||!p.scenes[0].beats.empty())throw std::invalid_argument("declare named actors before the first action");
    auto role=actor_id(s.substr(0,named)),id=actor_id(s.substr(named+7));
@@ -283,6 +315,8 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
  auto spawnX=[&](size_t i){return (double(i)-double(p.cast.size()-1)/2.0)*spawnSpacing;};
  for(auto& spec:p.scenes){
   TextScene scene;scene.location=spec.location;scene.world=spec.world;
+  std::map<std::string,Vec3> dragonPositions;
+  for(auto& d:p.dragons){scene.creatures.push_back({d.id,d.start,d.color});dragonPositions[d.id]=d.start;}
   auto& locPositions=locationPositions[spec.location];
   auto& locYaws=locationYaws[spec.location];
   std::map<std::string,Vec3> positions;
@@ -333,7 +367,24 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
   };
   for(auto& beat:spec.beats){
    unsigned span=remaining/beats_left;remaining-=span;--beats_left;
-   unsigned end=cursor+span;auto& pos=positions.at(beat.actor);
+   unsigned end=cursor+span;
+   if(beat.creature){
+    auto& dpos=dragonPositions.at(beat.actor);
+    if(beat.verb=="fly"){
+     Vec3 q=dpos;q.x+=beat.target=="left"?-2.5:2.5;
+     if(std::abs(q.x)>7)throw std::invalid_argument("dragon flight exceeds stage");
+     scene.creature_actions.push_back({beat.actor,"move",cursor,end,true,q});dpos=q;
+    }else if(beat.verb=="fly_up"){
+     Vec3 q=dpos;q.y+=1.8;
+     if(q.y>8)throw std::invalid_argument("dragon flight exceeds stage height");
+     scene.creature_actions.push_back({beat.actor,"move",cursor,end,true,q});dpos=q;
+    }else if(beat.verb=="breath")scene.creature_actions.push_back({beat.actor,"breath",cursor,end});
+    else if(beat.verb=="roar")scene.creature_actions.push_back({beat.actor,"roar",cursor,end});
+    else if(beat.verb=="takeoff")scene.creature_actions.push_back({beat.actor,"takeoff",cursor,end});
+    else if(beat.verb=="land")scene.creature_actions.push_back({beat.actor,"land",cursor,end});
+    cursor=end;continue;
+   }
+   auto& pos=positions.at(beat.actor);
    if(downed.at(beat.actor)&&beat.verb!="says"&&beat.verb!="waits"&&beat.verb!="recovers"&&beat.verb!="looks")
     throw std::invalid_argument("downed actor requires recovers before action: "+beat.actor);
    auto short_span=[&](unsigned cap){unsigned d=std::min(span,cap);return d<6?span:d;};
@@ -476,6 +527,16 @@ std::string story_json(const TextStory& story){
   o<<"],\"objects\":[";
   for(size_t j=0;j<s.objects.size();++j){auto& object=s.objects[j];if(j)o<<',';o<<"{\"id\":"<<quote(object.id)<<",\"position\":";vec(o,object.position);if(!object.owner.empty())o<<",\"owner\":"<<quote(object.owner);o<<'}';}
   o<<']';
+  if(!s.creatures.empty()){
+   o<<",\"set_assets\":[";
+   for(size_t j=0;j<s.creatures.size();++j){auto& c=s.creatures[j];if(j)o<<',';o<<"{\"kind\":\"dragon\",\"id\":"<<quote(c.id)<<",\"position\":";vec(o,c.position);o<<",\"scale\":0.55,\"color\":";rgb(o,c.color);o<<",\"behavior\":\"guard\"}";}
+   o<<']';
+  }
+  if(!s.creature_actions.empty()){
+   o<<",\"creature_actions\":[";
+   for(size_t j=0;j<s.creature_actions.size();++j){auto& a=s.creature_actions[j];if(j)o<<',';o<<"{\"asset\":"<<quote(a.asset)<<",\"kind\":"<<quote(a.kind)<<",\"begin\":"<<a.begin<<",\"end\":"<<a.end;if(a.has_destination)o<<",\"destination\":";if(a.has_destination)vec(o,a.destination);o<<'}';}
+   o<<']';
+  }
   if(!s.object_events.empty()){
    o<<",\"object_events\":[";
    for(size_t j=0;j<s.object_events.size();++j){auto& e=s.object_events[j];if(j)o<<',';o<<"{\"tick\":"<<e.tick<<",\"kind\":"<<quote(e.kind)<<",\"object\":"<<quote(e.object)<<",\"actor\":"<<quote(e.actor);if(!e.recipient.empty())o<<",\"recipient\":"<<quote(e.recipient);o<<'}';}

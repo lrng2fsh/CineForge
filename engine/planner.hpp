@@ -22,7 +22,8 @@ struct PlannerCapabilities {
   "Ada meets Ben.","Ada approaches Ben.","Ada faces Ben.","Ada walks left.","Ada runs right.",
   "Ada jumps.","Ada falls.","Ada recovers.","Ada waves.","Ada nods.","Ada shakes head.","Ada waits.",
   "Ada says \"Hello!\".","Next scene.","Ada draws a sword.","Ada strikes Ben.","Ada blocks Ben.","Ada dodges Ben.",
-  "Ada enters left.","Ada leaves right.","Ada picks up parcel.","Ada takes parcel.","Ada drops parcel.","Ada gives parcel to Ben."
+  "Ada enters left.","Ada leaves right.","Ada picks up parcel.","Ada takes parcel.","Ada drops parcel.","Ada gives parcel to Ben.",
+  "A dragon named Ember.","Ember flies left.","Ember breathes fire."
  };
  unsigned max_actors=8,max_clauses=128,min_duration_seconds=2,max_duration_seconds=300;
 };
