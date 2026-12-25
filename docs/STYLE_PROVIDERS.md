@@ -22,7 +22,7 @@ Providers consume the same native character blocks (head/torso/arms/legs/hair pl
 
 | Provider | Characters | Props/world dressing |
 |---|---|---|
-| `voxel` (original default) | Box blocks, nearest-filter procedural textures | Box trees/rocks |
+| `voxel` (original default) | Box blocks with added dark belt/shoes and lighter collar/cuffs, nearest-filter procedural textures | Box trees/rocks/clamshell castles and dragons |
 | `lowpoly` | Faceted low-segment spheres/cylinders | Faceted cone/cylinder trees, low-segment sphere rocks |
 | `cartoon` | Smooth higher-segment spheres and capsule limbs/torso | Rounded sphere/capsule trees and rocks |
 | `anime` | Cel-banded shader (`anime_toon.gdshader`), dark inverted-hull outlines, larger anime eyes/brows, hair bangs + ahoge spike, rounded capsule body | Rounded outlined trees/rocks and cel-shaded stage boxes/objects via `make_box` |

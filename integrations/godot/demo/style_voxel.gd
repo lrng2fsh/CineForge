@@ -53,6 +53,10 @@ func build_actor_visuals(actor: Node3D, blocks: Array, frames_list: Array, actor
 		elif role == "torso":
 			var torso_mesh: MeshInstance3D = visuals.box(actor, size, center, Color.WHITE if imported_texture != null else color, "cloth", imported_texture)
 			torso_mesh.set_meta("character_role", role)
+			var belt: MeshInstance3D = visuals.box(actor, Vector3(size.x * 1.04, size.y * 0.11, size.z * 1.06), center + Vector3(0, -size.y * 0.36, 0), _shade(color, 0.38), "solid")
+			belt.set_meta("character_role", "belt")
+			var collar: MeshInstance3D = visuals.box(actor, Vector3(size.x * 0.48, size.y * 0.075, size.z * 1.04), center + Vector3(0, size.y * 0.42, 0), _shade(color, 1.18), "cloth")
+			collar.set_meta("character_role", "collar")
 			if imported_texture != null:
 				torso_mesh.set_meta("asset_import_id", str(imports.texture.get("import_id", "")))
 				torso_mesh.set_meta("asset_sha256", str(imports.texture.get("sha256", "")))
@@ -64,6 +68,12 @@ func build_actor_visuals(actor: Node3D, blocks: Array, frames_list: Array, actor
 			pivot.position = center + Vector3(0, size.y / 2.0, 0)
 			var limb_mesh: MeshInstance3D = visuals.box(pivot, size, Vector3(0, -size.y / 2.0, 0), color, "cloth")
 			limb_mesh.set_meta("character_role", role)
+			if role.ends_with("leg"):
+				var shoe: MeshInstance3D = visuals.box(pivot, Vector3(size.x * 1.05, size.y * 0.16, size.z * 1.12), Vector3(0, -size.y + size.y * 0.08, 0.01), _shade(color, 0.32), "solid")
+				shoe.set_meta("character_role", "shoe")
+			else:
+				var cuff: MeshInstance3D = visuals.box(pivot, Vector3(size.x * 1.05, size.y * 0.10, size.z * 1.05), Vector3(0, -size.y * 0.84, 0), _shade(color, 1.16), "cloth")
+				cuff.set_meta("character_role", "cuff")
 			limbs.append(pivot)
 			if role == "left_arm":
 				combat_rig.register_rig_node(actor, "left_arm", pivot)
@@ -159,6 +169,9 @@ func build_actor_visuals(actor: Node3D, blocks: Array, frames_list: Array, actor
 		actor.set_meta("face_root", face)
 		actor.set_meta("face_mouth", head_pivot.get_meta("face_mouth"))
 	return {"limbs": limbs, "sword": sword, "head_pivot": head_pivot, "skin_color": skin_color, "accessories": accessories}
+
+func _shade(color: Color, factor: float) -> Color:
+	return Color(clampf(color.r * factor, 0.0, 1.0), clampf(color.g * factor, 0.0, 1.0), clampf(color.b * factor, 0.0, 1.0))
 
 func add_prop(parent: Node3D, p: Dictionary, visuals) -> void:
 	var pos: Vector3 = p.position
