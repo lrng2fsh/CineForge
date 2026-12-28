@@ -301,11 +301,12 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
  struct ObjectPlan { std::string id,owner,location; Vec3 position{0,0,0}; bool known=false; };
  std::map<std::string,ObjectPlan> objectStates;
  std::map<std::string,bool> present,presenceInitialized;
+ std::map<std::string,int> actorHealth;
  std::map<std::string,std::map<std::string,Vec3>> locationDragonPositions;
  for(size_t i=0;i<p.cast.size();++i){
   auto& a=p.cast[i];
   cast_registry.add(a.id,appearance(a,i));
-  swords[a.id]=false;downed[a.id]=false;present[a.id]=true;
+  swords[a.id]=false;downed[a.id]=false;present[a.id]=true;actorHealth[a.id]=2;
  }
  for(auto& spec:p.scenes)for(auto& beat:spec.beats){
   if(beat.verb!="enters"&&beat.verb!="leaves")continue;
@@ -413,8 +414,14 @@ TextStory plan_text(std::string_view prompt,unsigned duration_seconds){
      if(!present.count(beat.target)||!present.at(beat.target))throw std::invalid_argument("absent actor cannot be attacked: "+beat.target);
      if(downed.count(beat.target)&&downed.at(beat.target))throw std::invalid_argument("target already downed: "+beat.target);
      scene.creature_actions.push_back({beat.actor,"breath",cursor,end,false,{0,0,0},beat.target});
-     action("fall",beat.target,cursor,std::min(end,cursor+30u),{0,0,0});
-     downed[beat.target]=true;
+     auto& health=actorHealth[beat.target];
+     if(health>0)--health;
+     if(health<=0){
+      action("fall",beat.target,cursor,std::min(end,cursor+30u),{0,0,0});
+      downed[beat.target]=true;
+     }else{
+      action("expression",beat.target,cursor,std::min(end,cursor+60u),{1,0,0},"worried");
+     }
     }
     else if(beat.verb=="face")scene.creature_actions.push_back({beat.actor,"face",cursor,end,false,{0,0,0},beat.target});
     else if(beat.verb=="roar")scene.creature_actions.push_back({beat.actor,"roar",cursor,end});
