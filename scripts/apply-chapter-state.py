@@ -89,6 +89,28 @@ def apply_state(chapter, state):
                 obj["owner"] = carried["owner"]
             else:
                 obj.pop("owner", None)
+    downed_ids = [actor.get("id") for actor in first.get("actors", [])
+                  if actor.get("downed") and actor.get("id") in state["actors"]]
+    if downed_ids:
+        ticks = int(first.get("ticks", 0))
+        shift = max(1, min(24, ticks))
+        for key in ("actions", "dialogue", "creature_actions", "fades"):
+            for item in first.get(key, []):
+                if "begin" in item:
+                    item["begin"] = int(item["begin"]) + shift
+                if "end" in item:
+                    item["end"] = int(item["end"]) + shift
+        for item in first.get("object_events", []):
+            if "tick" in item:
+                item["tick"] = int(item["tick"]) + shift
+        for item in first.get("sfx", []):
+            if "tick" in item:
+                item["tick"] = int(item["tick"]) + shift
+        new_actions = []
+        for actor_id in downed_ids:
+            new_actions.append({"kind": "recover", "actor": actor_id, "begin": 0, "end": shift, "destination": [0, 0, 0]})
+        first.setdefault("actions", [])[:] = new_actions + first["actions"]
+        first["ticks"] = ticks + shift
     return chapter
 
 
