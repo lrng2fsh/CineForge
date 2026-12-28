@@ -7,6 +7,7 @@ param(
     [string]$Output,
     [switch]$SkipBuild,
     [switch]$Resume,
+    [switch]$CarryState,
     [string]$Resolver
 )
 $ErrorActionPreference = "Stop"
@@ -35,12 +36,18 @@ $chapterFiles = @()
 $totalFrames = 0
 $started = (Get-Date).ToUniversalTime().ToString("o")
 $watch = [Diagnostics.Stopwatch]::StartNew()
+$previousResolved = $null
 for ($i = 0; $i -lt $Stories.Count; $i++) {
     $storyPath = (Resolve-Path -LiteralPath $Stories[$i]).Path
     $chapterDir = Join-Path $outDir ("chapter-{0:D2}" -f ($i + 1))
     $jobDir = Join-Path $chapterDir "job"
     $log = Join-Path $chapterDir "render.log"
     New-Item -ItemType Directory -Force $chapterDir | Out-Null
+    if ($CarryState -and $previousResolved -and (Test-Path -LiteralPath $previousResolved -PathType Leaf)) {
+        $chainedStory = Join-Path $chapterDir "story.with-state.json"
+        Run-Native "python" @((Join-Path $PSScriptRoot "apply-chapter-state.py"), "--previous", $previousResolved, "--chapter", $storyPath, "--output", $chainedStory) (Join-Path $chapterDir "carry-state.log")
+        $storyPath = $chainedStory
+    }
     $renderArgs = @("-ExecutionPolicy", "Bypass", "-File", $renderScript, "-Story", $storyPath, "-Godot", $Godot, "-Preset", $Preset, "-JobDir", $jobDir, "-SkipBuild")
     if ($Resume) { $renderArgs += "-Resume" }
     if ($Resolver) { $renderArgs += @("-Resolver", (Resolve-Path -LiteralPath $Resolver).Path) }
@@ -52,6 +59,7 @@ for ($i = 0; $i -lt $Stories.Count; $i++) {
     $clip = Join-Path $jobDir "movie.mp4"
     if (!(Test-Path -LiteralPath $clip -PathType Leaf)) { throw "Missing chapter movie: $clip" }
     $chapterFiles += $clip
+    $previousResolved = Join-Path $jobDir "resolved-story.json"
     $frames = [int]$manifest.final.frames
     $totalFrames += $frames
     $chapterRecords += [ordered]@{
