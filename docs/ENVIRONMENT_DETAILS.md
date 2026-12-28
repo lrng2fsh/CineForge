@@ -13,6 +13,7 @@
 | Birds | 6 circling birds at y 5.6–7.8; omitted indoors | Orbit with flapping wings | Box or sphere bodies/wings |
 | Butterflies | 8 in day/dawn/dusk non-interior stages | Small deterministic flutter circles with wing flaps | Box/sphere wings in a small palette |
 | Fireflies | 12 emissive points at night in non-interior stages (instead of butterflies) | Deterministic drifting orbital motion | Box/sphere with emissive flame material |
+| Sky bodies | 1 procedural sun disc (day/dawn/dusk) or 1 moon + 20 stars (night); omitted indoors | Static sky decoration | Emissive boxes (voxel) or spheres (low-poly/cartoon) |
 
 All details use the shared procedural material cache, cast no shadows, are created only from the existing stage metadata (`biome`, `time`, `weather`, parts, seed) and are hidden for the interior biome unless the scene has explicit water parts. Near-camera fireflies/butterflies (within 1.15 m of the camera) are hidden per frame so they cannot appear as giant foreground blobs in close-ups.
 

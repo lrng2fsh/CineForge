@@ -45,6 +45,33 @@ func _detail_mesh(parent: Node3D, style_name: String, shape: String, position: V
 	parent.add_child(instance)
 	return instance
 
+func _add_sky_bodies(root: Node3D, style_name: String, time: String, seed: int, visuals) -> void:
+	var shape := "box" if style_name == "voxel" else "sphere"
+	if time == "night":
+		var moon := _detail_mesh(root, style_name, shape, Vector3(-13.0, 17.0, -25.0), Vector3(2.6, 2.6, 0.5) if style_name == "voxel" else Vector3(2.4, 2.4, 2.4), Color(0.84, 0.90, 1.0), "flame", visuals)
+		moon.name = "Moon"
+		moon.set_meta("fx_kind", "sky_body")
+		for i in 20:
+			var x: float = -26.0 + _rand01(i, seed + 211) * 52.0
+			var y: float = 10.0 + _rand01(i + 37, seed + 211) * 16.0
+			var z: float = -28.0 + _rand01(i + 71, seed + 211) * 12.0
+			var size: float = 0.09 + _rand01(i + 103, seed + 211) * 0.09
+			var star := _detail_mesh(root, style_name, shape, Vector3(x, y, z), Vector3(size, size, size), Color(0.86, 0.92, 1.0), "flame", visuals)
+			star.name = "Star%d" % i
+			star.set_meta("fx_kind", "sky_body")
+		return
+	var sun_pos := Vector3(15.0, 15.0, -25.0)
+	var sun_color := Color(1.0, 0.92, 0.62)
+	if time == "dawn":
+		sun_pos = Vector3(-18.0, 11.0, -25.0)
+		sun_color = Color(1.0, 0.78, 0.54)
+	elif time == "dusk":
+		sun_pos = Vector3(18.0, 10.0, -25.0)
+		sun_color = Color(1.0, 0.66, 0.42)
+	var sun := _detail_mesh(root, style_name, shape, sun_pos, Vector3(3.0, 3.0, 0.5) if style_name == "voxel" else Vector3(2.8, 2.8, 2.8), sun_color, "flame", visuals)
+	sun.name = "SunDisc"
+	sun.set_meta("fx_kind", "sky_body")
+
 func _cloud_color(time: String, weather: String) -> Color:
 	var color := Color(0.95, 0.97, 1.0)
 	match time:
@@ -231,6 +258,7 @@ func add_environment(parent: Node3D, style_name: String, stage: Dictionary, seed
 	root.set_meta("firefly_count", 0)
 	parent.add_child(root)
 	if biome != "interior":
+		_add_sky_bodies(root, style_name, time, seed, visuals)
 		_add_clouds(root, style_name, time, weather, seed, visuals)
 		_add_birds(root, style_name, time, seed, visuals)
 		_add_insects(root, style_name, biome, time, seed, visuals)
