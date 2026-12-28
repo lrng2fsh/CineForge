@@ -362,6 +362,26 @@ inline std::vector<AssetPart> prop_asset(const std::string& kind,double s,Color 
   addc("foot",{x + 0.08,0.12,z},{0.56,0.24,0.54},claw);
  }
  for(double x:{-1.5,-0.9,-0.3,0.3,0.9})addc("spine",{x,2.50,0.0},{0.22,0.36,0.22},bone);
+ }else if(kind=="fence"){
+ auto addc=[&](std::string role,Vec3 p,Vec3 d,Color c){out.push_back({role,{{p.x*s,p.y*s,p.z*s},{d.x*s,d.y*s,d.z*s}},c});};
+ Color wood=shade_color(color,0.75);
+ for(double x:{-0.7,0.7})addc("post",{x,0.55,0},{0.16,1.1,0.16},wood);
+ addc("rail",{0,0.75,0},{1.7,0.14,0.10},color);
+ addc("rail",{0,0.38,0},{1.7,0.14,0.10},shade_color(color,0.9));
+ }else if(kind=="well"){
+ auto addc=[&](std::string role,Vec3 p,Vec3 d,Color c){out.push_back({role,{{p.x*s,p.y*s,p.z*s},{d.x*s,d.y*s,d.z*s}},c});};
+ Color stone=shade_color(color,0.85),wood=Color{0.36,0.23,0.13},roof=shade_color(color,0.5);
+ for(double x:{-0.55,0.55})addc("wall",{x,0.35,0},{0.18,0.7,1.3},stone);
+ for(double z:{-0.55,0.55})addc("wall",{0,0.35,z},{0.9,0.7,0.18},stone);
+ addc("water",{0,0.46,0},{0.86,0.05,0.86},Color{0.18,0.48,0.69});
+ for(double x:{-0.7,0.7})addc("post",{x,1.15,0},{0.14,1.6,0.14},wood);
+ addc("roof",{0,1.95,0},{1.9,0.22,1.2},roof);
+ addc("bucket",{0.78,0.95,0.25},{0.26,0.28,0.26},wood);
+ }else if(kind=="lamp"){
+ auto addc=[&](std::string role,Vec3 p,Vec3 d,Color c){out.push_back({role,{{p.x*s,p.y*s,p.z*s},{d.x*s,d.y*s,d.z*s}},c});};
+ addc("post",{0,0.9,0},{0.14,1.8,0.14},Color{0.26,0.18,0.11});
+ addc("lantern",{0,1.92,0},{0.40,0.38,0.40},color);
+ addc("cap",{0,2.16,0},{0.48,0.08,0.48},Color{0.20,0.16,0.12});
  }else throw std::invalid_argument("unknown asset");
  return out;
 }
